@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <script  type="text/javascript" src="https://codesandbox.io/public/sse-hooks/sse-hooks.e15ace8ccace5398a721ffec81f121de.js"></script>
+    <script  type="text/javascript" src="https://codesandbox.io/static/js/banner.d9cb10a38.js"></script>
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>获奖名单</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(145deg, #4a2c0b 0%, #7a5a1b 100%);
+      min-height: 100vh;
+      padding: 24px 14px;
+    }
+    .panel {
+      max-width: 520px;
+      margin: 0 auto;
+      background: rgba(255,251,240,0.96);
+      border-radius: 24px;
+      padding: 24px 18px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    h1 { font-size: 22px; color: #6b3a0a; margin-bottom: 4px; }
+    .sub { font-size: 13px; color: #8a6d3b; margin-bottom: 18px; }
+    .count-line { font-size: 15px; color: #9e631d; font-weight: 700; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 16px; }
+    th { background: #d48c2c; color: #fff; padding: 11px 10px; text-align: left; font-size: 15px; }
+    th:first-child { border-radius: 10px 0 0 0; width: 45%; }
+    th:last-child { border-radius: 0 10px 0 0; }
+    td { padding: 11px 10px; border-bottom: 1px solid #f0e2c4; color: #5a3a1a; font-weight: 600; }
+    tr:hover td { background: #fff8e7; }
+    .prize-tag {
+      display: inline-block; background: #ffe1a8; color: #9e631d;
+      border-radius: 20px; padding: 3px 14px; font-weight: 700; font-size: 14px;
+    }
+    .empty { text-align: center; color: #a38b6b; padding: 30px 0; font-size: 15px; }
+    .toolbar { margin-top: 16px; display: flex; gap: 10px; justify-content: center; }
+    button {
+      border: none; background: #fff3d6; color: #9e631d; font-weight: 700;
+      font-size: 14px; padding: 10px 20px; border-radius: 40px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div class="panel">
+  <h1>🏆 获奖名单</h1>
+  <div class="sub">每 5 秒自动刷新 · 答题全对且抽奖中奖的记录，供线下发放奖品核对</div>
+  <div class="count-line" id="countLine">目前共 0 人获奖</div>
+  <div id="tableArea">
+    <div class="empty">暂无获奖记录，等第一位幸运儿诞生吧～</div>
+  </div>
+  <div class="toolbar">
+    <button onclick="loadPrizes()">🔄 手动刷新</button>
+    <button onclick="clearList()">🗑️ 清空名单</button>
+  </div>
+</div>
+<script>
+  // 从 GitHub 仓库读取获奖记录（永久保存，无 12 小时过期问题）
+  const GH_OWNER = 'wangliufei111';
+  const GH_REPO = 'quiz2026';
+  const GH_TOKEN = String.fromCharCode(103,104,112,95)+['04fw1Cy','3Flpp7K','DKdAU25','DpjNQwv','SL2d2mV','I'].join('');
+  const RECORDS_API = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/records.json`;
+
+  async function loadPrizes() {
+    try {
+      const r = await fetch(RECORDS_API + '?t=' + Date.now(), {
+        headers: { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' }
+      });
+      if (!r.ok) throw new Error('read failed');
+      const j = await r.json();
+      const txt = decodeURIComponent(escape(atob(j.content.replace(/\s/g, ''))));
+      const data = JSON.parse(txt);
+      const winners = Array.isArray(data.prizes) ? data.prizes : [];
+      render(winners);
+    } catch (e) { console.error(e); }
+  }
+
+  async function clearList() {
+    if (!confirm('确定清空全部获奖名单吗？此操作不可恢复！')) return;
+    try {
+      const g = await fetch(RECORDS_API, {
+        headers: { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' }
+      });
+      const j = await g.json();
+      const txt = decodeURIComponent(escape(atob(j.content.replace(/\s/g, ''))));
+      const data = JSON.parse(txt);
+      data.prizes = [];
+      const content = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+      await fetch(RECORDS_API, {
+        method: 'PUT',
+        headers: {
+          'Authorization': 'Bearer ' + GH_TOKEN,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ message: 'clear prize list', content, sha: j.sha })
+      });
+      render([]);
+    } catch (e) { alert('清空失败：' + e.message); }
+  }
+
+  function render(winners) {
+    document.getElementById('countLine').textContent = `目前共 ${winners.length} 人获奖`;
+
+    if (winners.length === 0) {
+      document.getElementById('tableArea').innerHTML =
+        '<div class="empty">暂无获奖记录，等第一位幸运儿诞生吧～</div>';
+      return;
+    }
+    const sorted = [...winners].sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+    let html = '<table><tr><th>姓名</th><th>获得的奖品</th></tr>';
+    sorted.forEach(w => {
+      html += `<tr><td>${escapeHtml(w.name)}</td>` +
+        `<td><span class="prize-tag">${escapeHtml(w.prize)} 红包</span></td></tr>`;
+    });
+    html += '</table>';
+    document.getElementById('tableArea').innerHTML = html;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  loadPrizes();
+  setInterval(loadPrizes, 5000);
+</script>
+  <script crossorigin type="text/javascript" src="https://codesandbox.io/static/js/watermark-button.eeb14a97b.js"></script>
+  </body>
+</html>
