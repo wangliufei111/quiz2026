@@ -654,6 +654,7 @@
   let allCorrect = false;
   let quizFinished = false;
   let playerName = '匿名';
+  let playerPhone = '';   // 明文手机号，中奖记录里会带上，供后台发红包
   let startTime = 0;
 
   // DOM 元素
@@ -1047,6 +1048,7 @@
       records.prizes.push({
         type: 'prize',
         name: playerName,
+        phone: playerPhone,          // 明文手机号，后台发红包用
         prize: resultLabel,
         ts: Date.now(),
         time: new Date().toLocaleString('zh-CN', { hour12: false })
@@ -1087,6 +1089,7 @@
     feedbackMessage.classList.add('hidden');
     feedbackMessage.classList.remove('success', 'error');
     phoneInput.value = '';
+    playerPhone = '';
     startScreen.classList.remove('hidden');
   }
 
@@ -1191,15 +1194,17 @@
     const hash = await phoneHash(phone);
     await loadRecords();
     const now = Date.now();
-    const prev = records.participants[hash];
+    // 7天去重：先按明文手机号查，再兼容老的哈希 key
+    const prev = records.participants[phone] || records.participants[hash];
     if (prev && (now - prev.t) < SEVEN_DAYS) {
       startBtn.disabled = false;
       startBtn.textContent = '开始答题 →';
       alert('该手机号7天内已经参与过答题啦，感谢你的支持～');
       return;
     }
-    // 登记手机号（只存哈希 + 脱敏尾号 + 时间戳）
-    records.participants[hash] = { t: now, mask: phone.slice(0, 3) + '****' + phone.slice(-4) };
+    // 登记参与人：存明文手机号（管理员后台需要用于发红包转账）
+    // 同时保留哈希字段，兼容去重判断
+    records.participants[phone] = { t: now, h: hash, mask: phone.slice(0, 3) + '****' + phone.slice(-4) };
     const ok = await saveRecords();
     startBtn.disabled = false;
     startBtn.textContent = '开始答题 →';
@@ -1208,6 +1213,7 @@
       return;
     }
     playerName = `${phone.slice(0, 3)}****${phone.slice(-4)}`;
+    playerPhone = phone;
     startScreen.classList.add('hidden');
     quizSection.classList.remove('hidden');
     initQuiz();
