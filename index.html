@@ -313,29 +313,31 @@
 
     .wheel-label span {
       display: block;
-      width: 62px;
+      width: 54px;
       text-align: center;
       font-weight: 900;
-      font-size: 17px;
+      font-size: 16px;
       color: #fff;
       letter-spacing: 0.2px;
-      text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 5px rgba(0,0,0,0.55);
-      -webkit-text-stroke: 0.8px rgba(120,20,20,0.55);
-      line-height: 1.15;
-      white-space: normal;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.6);
+      -webkit-text-stroke: 1px rgba(110,15,15,0.6);
+      line-height: 1.12;
+      white-space: nowrap;
       transition: transform 0.2s, background 0.2s;
     }
 
-    /* 静态标签：整体层不旋转，每格用一个满高包裹做极坐标定位，文字再反向转回正向 */
+    /* 静态标签：标签层不旋转，每格用「满高包裹 + 旋转」做极坐标定位，
+       内层再反向旋转抵消，保证文字永远正向、且落在扇区半径中点上。
+       注意：内层必须 margin:0 auto 居中，否则被 flex-start 推到最左侧会跑出转盘。 */
     .wheel-label.static {
       top: 0;
       height: 100%;
       padding-top: 0;
-      align-items: flex-start;
+      align-items: center;
       transform: rotate(var(--a));
     }
     .wheel-label.static > span {
-      margin-top: 16%;
+      margin: 0 auto;
       transform: rotate(calc(-1 * var(--a)));
     }
 
@@ -775,9 +777,12 @@
       if (label === '谢谢参与') {
         span.innerHTML = '谢谢<br>参与';
         span.classList.add('small');
+      } else if (label === '88.88元') {
+        span.innerHTML = '88.88<br>元';
+        span.classList.add('small');
       } else {
-        span.textContent = label;
-        if (label.length >= 4) span.classList.add('small');
+        // 三位数金额拆成「数字 + 元」，保证单元格里不溢出
+        span.innerHTML = label.replace('元', '<br>元');
       }
       labelDiv.appendChild(span);
       wheelLabels.appendChild(labelDiv);
@@ -1194,17 +1199,25 @@
     const hash = await phoneHash(phone);
     await loadRecords();
     const now = Date.now();
+    // 允许无限次参与的号码（测试/工作人员用），不对其做 7 天限制
+    const UNLIMITED_PHONES = ['18326402071'];
+    const isUnlimited = UNLIMITED_PHONES.indexOf(phone) !== -1;
     // 7天去重：先按明文手机号查，再兼容老的哈希 key
     const prev = records.participants[phone] || records.participants[hash];
-    if (prev && (now - prev.t) < SEVEN_DAYS) {
+    if (!isUnlimited && prev && (now - prev.t) < SEVEN_DAYS) {
       startBtn.disabled = false;
       startBtn.textContent = '开始答题 →';
       alert('该手机号7天内已经参与过答题啦，感谢你的支持～');
       return;
     }
     // 登记参与人：存明文手机号（管理员后台需要用于发红包转账）
-    // 同时保留哈希字段，兼容去重判断
-    records.participants[phone] = { t: now, h: hash, mask: phone.slice(0, 3) + '****' + phone.slice(-4) };
+    // 同时保留哈希字段，兼容去重判断；多次参与的只更新最近时间，不重复计数
+    records.participants[phone] = {
+      t: now,
+      h: hash,
+      mask: phone.slice(0, 3) + '****' + phone.slice(-4),
+      unlimited: isUnlimited || undefined
+    };
     const ok = await saveRecords();
     startBtn.disabled = false;
     startBtn.textContent = '开始答题 →';
