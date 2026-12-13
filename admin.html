@@ -57,6 +57,26 @@
     .ops-title { font-size: 14px; font-weight: 800; color: #345; margin: 6px 0 10px; }
     .tip { font-size: 12px; color: #889; margin-top: 16px; line-height: 1.6; }
     .msg { font-size: 14px; text-align: center; margin-top: 12px; min-height: 20px; color: #0f7a70; font-weight: 700; }
+
+    /* 中奖明细 */
+    .ledger {
+      background: #f6fbfa; border: 1px solid #dceaea; border-radius: 14px;
+      padding: 12px 12px 6px; margin: 0 0 18px;
+    }
+    .ledger-sum {
+      font-size: 13px; font-weight: 800; color: #0f7a70;
+      padding-bottom: 8px; border-bottom: 1px dashed #cfe4e4; margin-bottom: 6px;
+    }
+    .ledger-sum b { color: #d64545; }
+    .ledger ul { list-style: none; max-height: 260px; overflow-y: auto; }
+    .ledger li {
+      display: flex; justify-content: space-between; gap: 8px;
+      font-size: 13px; color: #345; padding: 7px 2px;
+      border-bottom: 1px solid #eef5f5;
+    }
+    .ledger li span.big { color: #b5651d; font-weight: 800; }
+    .ledger li span.t { color: #99a; font-size: 11px; }
+    .ledger li.empty { color: #99a; justify-content: center; }
   </style>
 </head>
 <body>
@@ -78,6 +98,14 @@
       <div class="stat"><div class="num" id="statPeople">-</div><div class="lbl">累计参与人数</div></div>
       <div class="stat"><div class="num" id="statPrizes">-</div><div class="lbl">当前中奖记录</div></div>
       <div class="stat grand"><div class="num" id="statGrand">-</div><div class="lbl">88.88元大奖状态</div></div>
+    </div>
+
+    <div class="ops-title">发奖用</div>
+    <button class="btn ghost" id="copyBtn">📋 复制中奖名单（直接粘到微信/表格）</button>
+    <button class="btn ghost" id="csvBtn">⬇️ 导出中奖名单 CSV</button>
+    <div class="ledger" id="ledgerWrap">
+      <div class="ledger-sum" id="ledgerSum">—</div>
+      <ul id="ledgerList"></ul>
     </div>
 
     <div class="ops-title">操作</div>
@@ -160,17 +188,115 @@
     opMsg.textContent = '正在读取...';
     try {
       const { data } = await readRecords();
+      lastData = data;
       const people = data.participants ? Object.keys(data.participants).length : 0;
       const prizes = data.prizes ? data.prizes.length : 0;
       document.getElementById('statPeople').textContent = people;
       document.getElementById('statPrizes').textContent = prizes;
       document.getElementById('statGrand').textContent = data.grandPrizeWon ? '已被抽走' : '可抽取 ✅';
+      renderLedger(data);
       opMsg.textContent = '';
     } catch (e) {
       opMsg.textContent = '读取失败：' + e.message;
       opMsg.style.color = '#d64545';
     }
   }
+
+  // ---------- 中奖明细与发奖导出 ----------
+  let lastData = null;
+
+  const VALUE_MAP = {
+    '0.88元': 0.88, '1.88元': 1.88, '2.88元': 2.88,
+    '8.88元': 8.88, '88.88元': 88.88
+  };
+
+  function sortedPrizes(data) {
+    const list = (data && data.prizes) ? data.prizes.slice() : [];
+    return list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  }
+
+  function renderLedger(data) {
+    const list = sortedPrizes(data);
+    const wrap = document.getElementById('ledgerWrap');
+    const sumEl = document.getElementById('ledgerSum');
+    const ul = document.getElementById('ledgerList');
+    ul.innerHTML = '';
+
+    let total = 0;
+    list.forEach(p => { total += VALUE_MAP[p.prize] || 0; });
+
+    sumEl.innerHTML = list.length
+      ? `中奖 ${list.length} 人次 · 合计应发 <b>${total.toFixed(2)} 元</b>`
+      : '暂无中奖记录';
+
+    if (!list.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = '还没有人中奖';
+      ul.appendChild(li);
+      return;
+    }
+
+    list.forEach(p => {
+      const li = document.createElement('li');
+      const left = document.createElement('div');
+      left.innerHTML = `${p.name || '-'} <span class="t">${p.time || ''}</span>`;
+      const right = document.createElement('div');
+      right.innerHTML = `<span class="${p.prize === '88.88元' ? 'big' : ''}">${p.prize}</span>`;
+      li.appendChild(left);
+      li.appendChild(right);
+      ul.appendChild(li);
+    });
+  }
+
+  function buildTableText(data) {
+    const list = sortedPrizes(data);
+    if (!list.length) return '暂无中奖记录';
+    let total = 0;
+    list.forEach(p => { total += VALUE_MAP[p.prize] || 0; });
+    const lines = ['知识竞答中奖名单（共 ' + list.length + ' 人次，合计 ' + total.toFixed(2) + ' 元）', ''];
+    list.forEach((p, i) => {
+      lines.push(`${i + 1}. ${p.name || '-'}  ${p.prize}  ${p.time || ''}`);
+    });
+    return lines.join('\n');
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const text = buildTableText(lastData);
+    try {
+      await navigator.clipboard.writeText(text);
+      opMsg.style.color = '#0f7a70';
+      opMsg.textContent = '✅ 已复制，可直接粘贴到微信或表格';
+    } catch (e) {
+      // 兼容老浏览器
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); opMsg.textContent = '✅ 已复制'; }
+      catch (e2) { opMsg.textContent = '复制失败，请用导出 CSV'; }
+      document.body.removeChild(ta);
+      opMsg.style.color = '#0f7a70';
+    }
+  });
+
+  document.getElementById('csvBtn').addEventListener('click', () => {
+    const list = sortedPrizes(lastData);
+    if (!list.length) { opMsg.textContent = '暂无中奖记录可导出'; return; }
+    const rows = [['姓名/手机号', '奖品', '金额', '中奖时间', '已发放']];
+    list.forEach(p => rows.push([
+      p.name || '', p.prize, (VALUE_MAP[p.prize] || 0).toFixed(2), p.time || '', ''
+    ]));
+    const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '中奖名单_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    opMsg.style.color = '#0f7a70';
+    opMsg.textContent = '✅ 已导出 CSV，用 Excel 打开可逐行打勾';
+  });
 
   document.getElementById('refreshBtn').addEventListener('click', refresh);
 
