@@ -288,74 +288,56 @@
     }
 
     /* 转盘上的扇区文字层 —— 奖项始终公开显示 */
+    /* 文字层：独立于 .wheel，绝对定位于容器中心。
+       不参与任何旋转，每个标签用 left/top 按扇形中心做极坐标定位，
+       所以转盘转多少圈，文字都钉在原地、始终正向。 */
     .wheel-labels {
       position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
       pointer-events: none;
+      z-index: 2;
     }
 
     .wheel-label {
       position: absolute;
+      left: 0;
       top: 0;
-      left: 50%;
-      width: 0;
-      height: 50%;
-      transform-origin: bottom center;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: center;
-      padding-top: 46px;
+      /* 圆心为原点，按 --x/--y 精确摆到扇形中心 */
+      transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)));
     }
 
     .wheel-label span {
       display: block;
-      width: 46px;
-      margin-left: 0;
       text-align: center;
       font-weight: 900;
-      font-size: 14px;
+      font-size: 15px;
       color: #fff;
       letter-spacing: 0;
       text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.6);
-      -webkit-text-stroke: 0.8px rgba(110,15,15,0.55);
-      line-height: 1.1;
+      -webkit-text-stroke: 0.7px rgba(110,15,15,0.5);
+      line-height: 1.08;
       white-space: nowrap;
-      transition: transform 0.2s, background 0.2s;
+      border-radius: 6px;
+      padding: 1px 2px;
+      transition: background 0.2s, color 0.2s;
     }
 
-    /* 静态标签：标签层不旋转，每格用「满高包裹 + 旋转」做极坐标定位，
-       内层再反向旋转抵消，保证文字永远正向、且落在扇区半径中点上。
-       关键：left:50% 配 translateX(-50%) 才真正居中（不能只靠 margin:auto）。 */
-    .wheel-label.static {
-      top: 0;
-      height: 100%;
-      padding-top: 0;
-      align-items: center;
-      transform: rotate(var(--a));
-    }
-    .wheel-label.static > span {
-      transform: translateX(-50%) rotate(calc(-1 * var(--a)));
-      transform-origin: center center;
-    }
+    .wheel-label span.small { font-size: 12px; }
 
-    .wheel-label span.small { font-size: 11px; line-height: 1.05; }
-
-    /* 中奖扇区停止高亮闪烁 */
+    /* 中奖扇区高亮闪烁：只缩放文字本身，不影响定位 */
     .wheel-label span.hit {
       animation: hitFlash 0.55s ease-in-out 4;
-      border-radius: 8px;
     }
 
-    /* 高亮不改变外层位置的旋转，避免文字跑偏 */
-    .wheel-label span.hit { color: #fff; }
-
     @keyframes hitFlash {
-      0%, 100% { transform: translateX(-50%) rotate(calc(-1 * var(--a))) scale(1); background: rgba(255,255,255,0); }
-      50% { transform: translateX(-50%) rotate(calc(-1 * var(--a))) scale(1.25); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
+      0%, 100% { transform: scale(1); background: transparent; color: #fff; }
+      50% { transform: scale(1.3); background: rgba(255,255,255,0.95); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
     }
 
     .wheel-pointer {
@@ -545,9 +527,8 @@
     <div style="font-size: 22px; font-weight: 800; color: #8b5a2b; margin-bottom: 6px;">🎉 全对！抽红包 🎉</div>
     <div class="wheel-container">
       <div class="wheel-pointer"></div>
-      <div class="wheel" id="wheel">
-        <div class="wheel-labels" id="wheelLabels"></div>
-      </div>
+      <div class="wheel" id="wheel"></div>
+      <div class="wheel-labels" id="wheelLabels"></div>
       <div class="wheel-center">抽奖</div>
     </div>
     <div class="prize-message" id="prizeMessage">点击下方按钮抽奖</div>
@@ -752,29 +733,31 @@
     wheelRevealed = false;
     wheel.classList.remove('revealed');
 
-    // 重置转盘标签为问号
-    renderWheelLabels(false);
+    // 重置转盘标签（文字层独立于转盘，位置固定）
+    renderWheelLabels();
 
     renderQuestion();
     updateStats();
   }
 
   // ---------- 渲染转盘上的标签（奖项公开展示） ----------
-  // 所有文字不随转盘旋转，统一正向朝上，用极坐标手动定位到各自扇区中心。
-  // 这样转动后永远不会出现"倒字"。
+  // 文字层独立于旋转的 .wheel，用 left/top 极坐标把每格文字钉在扇形中心。
+  // 转盘随便转，文字位置和朝向都不变——永远不会倒字、不会跑出圆外。
   function renderWheelLabels() {
     wheelLabels.innerHTML = '';
-    const sectorAngle = 36; // 每个扇区36度
+    const box = wheel.clientWidth || 340;
+    const labelRadius = box * 0.32;   // 扇形中段半径（盘半径的 64%）
     for (let i = 0; i < 10; i++) {
+      // 扇区 i 的中心角度（12 点方向为 0°，顺时针）
+      const deg = i * 36 + 18;
+      const rad = (deg - 90) * Math.PI / 180;
       const labelDiv = document.createElement('div');
-      labelDiv.className = 'wheel-label static';
-      // 扇区i中心角度（从12点顺时针），换算成 CSS 顺时针角度
-      const angle = i * sectorAngle + 18;
-      labelDiv.style.setProperty('--a', angle + 'deg');
+      labelDiv.className = 'wheel-label';
+      labelDiv.style.setProperty('--x', (Math.cos(rad) * labelRadius).toFixed(1) + 'px');
+      labelDiv.style.setProperty('--y', (Math.sin(rad) * labelRadius).toFixed(1) + 'px');
 
       const span = document.createElement('span');
       const label = PRIZE_LABELS[i];
-      // "谢谢参与"拆两行，避免小扇区里挤成一团
       if (label === '谢谢参与') {
         span.innerHTML = '谢谢<br>参与';
         span.classList.add('small');
@@ -782,7 +765,6 @@
         span.innerHTML = '88.88<br>元';
         span.classList.add('small');
       } else {
-        // 三位数金额拆成「数字 + 元」，保证单元格里不溢出
         span.innerHTML = label.replace('元', '<br>元');
       }
       labelDiv.appendChild(span);
@@ -919,8 +901,8 @@
       canSpin = true;
       wheelRevealed = false;
       wheel.classList.remove('revealed');
-      // 重置标签为问号
-      renderWheelLabels(false);
+      // 重置标签（文字层固定，位置不受转盘旋转影响）
+      renderWheelLabels();
     } else {
       feedbackMessage.textContent = `谢谢参与！您答对了 ${totalCorrect} 题，期待下次挑战～`;
       feedbackMessage.classList.add('error');
@@ -1085,7 +1067,7 @@
     canSpin = true;
     wheelRevealed = false;
     wheel.classList.remove('revealed');
-    renderWheelLabels(false);
+    renderWheelLabels();
 
     // 回到开始界面，供下一位同学输入姓名
     quizSection.classList.add('hidden');
