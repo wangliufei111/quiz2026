@@ -96,7 +96,7 @@
   <div id="adminView" class="hidden">
     <div class="stats">
       <div class="stat"><div class="num" id="statPeople">-</div><div class="lbl">累计参与人数</div></div>
-      <div class="stat"><div class="num" id="statPrizes">-</div><div class="lbl">当前中奖记录</div></div>
+      <div class="stat"><div class="num" id="statPrizes">-</div><div class="lbl">实际中奖人数</div></div>
       <div class="stat grand"><div class="num" id="statGrand">-</div><div class="lbl">88.88元大奖状态</div></div>
     </div>
 
@@ -115,8 +115,9 @@
     <div class="msg" id="opMsg"></div>
 
     <div class="tip">
-      「一键重开」会清空：所有手机号去重记录、参与人数、获奖名单、大奖已抽标记——相当于开一场全新活动，所有人可重新答题抽奖。<br>
-      「恢复88.88大奖」只重置大奖状态，不影响现有参与与获奖记录。
+      「一键重开」会清空：所有手机号去重记录、参与人数、获奖名单、大奖已抽标记、抽奖次数——相当于开一场全新活动，所有人可重新答题抽奖。<br>
+      「恢复88.88大奖」只重置大奖状态，不影响现有参与与获奖记录。<br>
+      88.88 元为<b>保底必出</b>机制：500 人规模内一定会有人抽到，且只出一次。后半程概率自动升高，最后 40 个名额内强制放出。
     </div>
   </div>
 </div>
@@ -190,10 +191,13 @@
       const { data } = await readRecords();
       lastData = data;
       const people = data.participants ? Object.keys(data.participants).length : 0;
-      const prizes = data.prizes ? data.prizes.length : 0;
+      const realPrizes = (data.prizes || []).filter(p => p.prize && p.prize !== '谢谢参与');
       document.getElementById('statPeople').textContent = people;
-      document.getElementById('statPrizes').textContent = prizes;
-      document.getElementById('statGrand').textContent = data.grandPrizeWon ? '已被抽走' : '可抽取 ✅';
+      document.getElementById('statPrizes').textContent = realPrizes.length;
+      const spins = data.spins || 0;
+      document.getElementById('statGrand').textContent = data.grandPrizeWon
+        ? '已被抽走'
+        : `未出 · 已抽 ${spins}/500`;
       renderLedger(data);
       opMsg.textContent = '';
     } catch (e) {
@@ -212,7 +216,10 @@
 
   function sortedPrizes(data) {
     const list = (data && data.prizes) ? data.prizes.slice() : [];
-    return list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    // 剔除"谢谢参与"（它只是为了统计抽奖次数而记的）
+    return list
+      .filter(p => p && p.prize && p.prize !== '谢谢参与')
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0));
   }
 
   function renderLedger(data) {
@@ -226,7 +233,8 @@
     list.forEach(p => { total += VALUE_MAP[p.prize] || 0; });
 
     sumEl.innerHTML = list.length
-      ? `中奖 ${list.length} 人次 · 合计应发 <b>${total.toFixed(2)} 元</b>`
+      ? `中奖 ${list.length} 人次 · 合计应发 <b>${total.toFixed(2)} 元</b>` +
+        (list.some(p => p.prize === '88.88元') ? '（含 88.88 大奖 ✅）' : '（88.88 大奖尚未抽出）')
       : '暂无中奖记录';
 
     if (!list.length) {
@@ -321,7 +329,7 @@
     opMsg.textContent = '正在重置...';
     try {
       const { sha } = await readRecords();
-      const fresh = { participants: {}, prizes: [], grandPrizeWon: false };
+      const fresh = { participants: {}, prizes: [], grandPrizeWon: false, spins: 0 };
       await writeRecords(fresh, sha, 'reset all for new event');
       opMsg.style.color = '#0f7a70';
       opMsg.textContent = '✅ 已重开，所有数据已清空';
