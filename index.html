@@ -288,15 +288,14 @@
     }
 
     /* 转盘上的扇区文字层 —— 奖项始终公开显示 */
-    /* 文字层：独立于 .wheel，绝对定位于容器中心。
-       不参与任何旋转，每个标签用 left/top 按扇形中心做极坐标定位，
-       所以转盘转多少圈，文字都钉在原地、始终正向。
+    /* 文字层放在 .wheel 内部，跟着转盘一起转（视觉上有"奖项被转盘带着走"的感觉）。
+       每格用极坐标摆到扇区中心，同时反旋转自身角度 + 反向补偿转盘角度，
+       保证转盘停下时文字永远是正向的。
 
-       【最终定稿参数，不要再改】
+       【定稿参数，改动请谨慎】
        - 标签半径 = 盘径 × 0.40（靠外摆，弧长更长，格与格才不粘连）
        - 金额字号 12px / 「谢谢参与」10px，金额一律单行显示
-       - 文字宽度约 37px，该半径处扇区宽 88px，左右余量各 25px
-       这组参数已在手机实机 + 渲染核对过，改任何一项都会重新变挤。 */
+       - 文字宽约 37px，该半径处扇区宽 88px，左右余量各 25px */
     .wheel-labels {
       position: absolute;
       top: 50%;
@@ -314,7 +313,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      /* 圆心为原点，按 --x/--y 精确摆到扇形中心 */
+      /* 外层：圆心为原点，按 --x/--y 摆到扇区中心（跟着转盘一起转）。
+         内层 span 再做反向旋转，让文字始终保持正向。 */
       transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)));
     }
 
@@ -331,6 +331,9 @@
       white-space: nowrap;
       border-radius: 5px;
       padding: 0 1px;
+      /* 反向补偿转盘角度：--counter-rot 由 JS 随转盘每帧写入 */
+      transform: rotate(var(--counter-rot, 0deg));
+      transform-origin: center center;
       transition: background 0.2s, color 0.2s;
     }
 
@@ -342,8 +345,8 @@
     }
 
     @keyframes hitFlash {
-      0%, 100% { transform: scale(1); background: transparent; color: #fff; }
-      50% { transform: scale(1.3); background: rgba(255,255,255,0.95); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
+      0%, 100% { transform: rotate(var(--counter-rot, 0deg)) scale(1); background: transparent; color: #fff; }
+      50% { transform: rotate(var(--counter-rot, 0deg)) scale(1.3); background: rgba(255,255,255,0.95); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
     }
 
     .wheel-pointer {
@@ -533,8 +536,9 @@
     <div style="font-size: 22px; font-weight: 800; color: #8b5a2b; margin-bottom: 6px;">🎉 全对！抽红包 🎉</div>
     <div class="wheel-container">
       <div class="wheel-pointer"></div>
-      <div class="wheel" id="wheel"></div>
-      <div class="wheel-labels" id="wheelLabels"></div>
+      <div class="wheel" id="wheel">
+        <div class="wheel-labels" id="wheelLabels"></div>
+      </div>
       <div class="wheel-center">抽奖</div>
     </div>
     <div class="prize-message" id="prizeMessage">点击下方按钮抽奖</div>
@@ -747,8 +751,9 @@
   }
 
   // ---------- 渲染转盘上的标签（奖项公开展示） ----------
-  // 文字层独立于旋转的 .wheel，用 left/top 极坐标把每格文字钉在扇形中心。
-  // 转盘随便转，文字位置和朝向都不变——永远不会倒字、不会跑出圆外。
+  // 文字层在 .wheel 内部，跟着转盘一起转（奖项随色块一起走）。
+  // 为了停下时文字仍是正向，每个标签用 --counter-rot 反向补偿转盘角度，
+  // 该值由 paintLabelCounterRotation() 每帧刷新。
   function renderWheelLabels() {
     wheelLabels.innerHTML = '';
     const box = wheel.clientWidth || 340;
@@ -774,6 +779,39 @@
       labelDiv.appendChild(span);
       wheelLabels.appendChild(labelDiv);
     }
+    paintLabelCounterRotation(currentRotation);
+  }
+
+  // 把转盘当前角度反向写进每个标签的文字，保证文字正向
+  let counterRafId = null;
+  function paintLabelCounterRotation(deg) {
+    const nodes = wheelLabels.querySelectorAll('.wheel-label > span');
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].style.setProperty('--counter-rot', (-deg) + 'deg');
+    }
+  }
+
+  // 抽奖期间逐帧同步：读转盘实际角度 -> 反向补偿文字
+  function startCounterSync(duration) {
+    if (counterRafId) cancelAnimationFrame(counterRafId);
+    const t0 = performance.now();
+    const step = () => {
+      const m = getComputedStyle(wheel).transform;
+      if (m && m !== 'none') {
+        const p = m.replace(/^matrix\(|\)$/g, '').split(',');
+        const a = parseFloat(p[0]), b = parseFloat(p[1]);
+        paintLabelCounterRotation(Math.atan2(b, a) * 180 / Math.PI);
+      }
+      if (performance.now() - t0 < duration) {
+        counterRafId = requestAnimationFrame(step);
+      } else {
+        counterRafId = null;
+        // 收尾用精确角度补偿，避免矩阵归一化误差
+        const mod = ((currentRotation % 360) + 360) % 360;
+        paintLabelCounterRotation(mod > 180 ? mod - 360 : mod);
+      }
+    };
+    counterRafId = requestAnimationFrame(step);
   }
 
   // 渲染当前题目
@@ -1027,6 +1065,10 @@
     wheel.style.transition = 'transform 3s cubic-bezier(0.23, 1, 0.32, 1)';
     wheel.style.transform = `rotate(${totalRotation}deg)`;
     currentRotation = totalRotation;
+
+    // 转盘和文字一起转：文字层在 .wheel 内部，会跟着甩出去；
+    // 每帧读出转盘当前角度，反向补偿给每个标签，保证停下时文字正向。
+    startCounterSync(3200);
 
     setTimeout(async () => {
       // 命中扇区高亮闪烁
