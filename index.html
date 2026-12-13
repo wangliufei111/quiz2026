@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
-    <script  type="text/javascript" src="https://codesandbox.io/public/sse-hooks/sse-hooks.e15ace8ccace5398a721ffec81f121de.js"></script>
-    <script  type="text/javascript" src="https://codesandbox.io/static/js/banner.d9cb10a38.js"></script>
-
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>长江生态保护 · 知识竞答</title>
@@ -227,9 +227,9 @@
 
     .wheel-container {
       position: relative;
-      width: 260px;
-      height: 260px;
-      margin: 10px 0 12px;
+      width: min(88vw, 340px);
+      height: min(88vw, 340px);
+      margin: 16px 0 14px;
     }
 
     /* 转盘 */
@@ -240,14 +240,14 @@
       background: conic-gradient(
         #f7d44a 0deg 36deg,
         #fdae61 36deg 72deg,
-        #f46d43 72deg 108deg,
-        #d53e4f 108deg 144deg,
-        #f7d44a 144deg 180deg,
-        #fdae61 180deg 216deg,
-        #f46d43 216deg 252deg,
-        #d53e4f 252deg 288deg,
-        #f7d44a 288deg 324deg,
-        #fdae61 324deg 360deg
+        #b8b8b8 72deg 108deg,
+        #f46d43 108deg 144deg,
+        #d53e4f 144deg 180deg,
+        #f7d44a 180deg 216deg,
+        #fdae61 216deg 252deg,
+        #b8b8b8 252deg 288deg,
+        #e8b400 288deg 324deg,
+        #f46d43 324deg 360deg
       );
       box-shadow: 0 0 0 6px #ffffff, 0 8px 20px rgba(0, 0, 0, 0.2);
       transition: transform 3s cubic-bezier(0.23, 1, 0.32, 1);
@@ -255,7 +255,7 @@
       position: relative;
     }
 
-    /* 转盘上的扇区文字层 —— 抽奖前显示问号，抽奖后显示奖品 */
+    /* 转盘上的扇区文字层 —— 奖项始终公开显示 */
     .wheel-labels {
       position: absolute;
       top: 0;
@@ -276,30 +276,27 @@
       display: flex;
       align-items: flex-start;
       justify-content: center;
-      padding-top: 16px;
+      padding-top: 14px;
     }
 
     .wheel-label span {
       display: block;
-      width: 44px;
+      width: 62px;
       text-align: center;
-      font-weight: 800;
-      font-size: 12px;
+      font-weight: 900;
+      font-size: 14px;
       color: #fff;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+      letter-spacing: 0.3px;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.85), 0 0 4px rgba(0,0,0,0.6);
+      -webkit-text-stroke: 0.6px rgba(0,0,0,0.35);
       transform: translateX(-50%);
-      line-height: 1.1;
-      word-break: break-all;
+      line-height: 1.15;
+      word-break: keep-all;
+      white-space: nowrap;
       margin-left: 0;
     }
 
-    /* 抽奖后显示的奖品标签更醒目 */
-    .wheel.revealed .wheel-label span {
-      font-size: 11px;
-      background: rgba(0,0,0,0.25);
-      border-radius: 6px;
-      padding: 2px 0;
-    }
+    .wheel-label span.small { font-size: 12px; }
 
     .wheel-pointer {
       position: absolute;
@@ -715,7 +712,9 @@
       labelDiv.style.transform = `rotate(${angle}deg)`;
 
       const span = document.createElement('span');
-      span.textContent = PRIZE_LABELS[i]; // 奖项始终公开显示
+      const label = PRIZE_LABELS[i];
+      span.textContent = label; // 奖项始终公开显示
+      if (label.length >= 4) span.classList.add('small'); // "谢谢参与"等长文字用小字号
       labelDiv.appendChild(span);
       wheelLabels.appendChild(labelDiv);
     }
@@ -1085,6 +1084,5 @@
   refreshParticipantCount();
   initQuiz();
 </script>
-  <script crossorigin type="text/javascript" src="https://codesandbox.io/static/js/watermark-button.eeb14a97b.js"></script>
-  </body>
+</body>
 </html>
