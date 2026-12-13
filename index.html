@@ -700,8 +700,8 @@
     }).catch(() => {});
   }
 
-  // ---------- 获奖上报（写 GitHub，永久保存） ----------
-  async function submitPrize(prizeName) {
+  // ---------- 获奖上报（仅 ntfy 冗余通道，主记录已在 spinWheel 里写 GitHub） ----------
+  function submitPrize(prizeName) {
     const record = {
       type: 'prize',
       name: playerName,
@@ -709,16 +709,11 @@
       ts: Date.now(),
       time: new Date().toLocaleString('zh-CN', { hour12: false })
     };
-    // 同时发一份到 ntfy 作为冗余
     fetch(`https://ntfy.sh/${DATA_TOPIC}`, {
       method: 'POST',
       headers: { 'Title': 'prize', 'Tags': 'tada' },
       body: JSON.stringify(record)
     }).catch(() => {});
-    // 写入 GitHub 永久保存
-    await loadRecords();
-    records.prizes.push(record);
-    await saveRecords();
   }
 
   // ---------- 初始化答题 ----------
@@ -933,16 +928,15 @@
     progressFill.style.width = '0%';
   }
 
-  // ---------- 抽奖逻辑（奖项公开 + 后台加权概率） ----------
+  // ---------- 抽奖逻辑（奖项公开 + 加权概率 + 88.88 保底必出） ----------
   // 10个扇区，顺时针顺序：0.88×2 / 1.88×2 / 2.88×2 / 8.88×1 / 88.88×1 / 谢谢参与×2
   const PRIZE_LABELS = [
     '0.88元', '1.88元', '谢谢参与', '2.88元', '8.88元',
     '0.88元', '1.88元', '谢谢参与', '88.88元', '2.88元'
   ];
 
-  // 后台概率权重（总权重100）。谢谢参与权重最高，保证 1000 元预算能撑完 500 人活动。
-  // 期望支出约 25 元/100次抽奖，500 人全对率 80% 时总支出中位约 250 元，最坏 99% 也在 350 元内。
-  // 88.88元 全局仅可中一次（中奖概率按人算约 32%），中过后自动降级为谢谢参与（格子始终保留吸引人）
+  // 后台概率权重（普通奖项，总权重100，不含88.88）。
+  // 88.88 元由"保底投放机制"控制（见 decideGrandPrize），保证 500 人中必有人抽到，且只出一次。
   const PRIZE_WEIGHTS = [
     { label: '谢谢参与', weight: 78,   value: 0 },
     { label: '0.88元',   weight: 9,    value: 0.88 },
@@ -952,15 +946,45 @@
     { label: '88.88元',  weight: 0.2,  value: 88.88 }
   ];
 
-  // 按权重随机抽取一个结果标签
-  function pickWeightedLabel() {
-    const total = PRIZE_WEIGHTS.reduce((s, p) => s + p.weight, 0);
+  // ---------- 88.88 大奖：热度曲线 + 双重保底 ----------
+  // 设计目标：
+  // ① 500 人规模下必然送出（不会白准备这个奖）
+  // ② 只送出一次，中出即永久锁定
+  // ③ 出现位置自然：早期概率低（有约 1/3 概率在前面就爆，制造惊喜），越往后越容易
+  // ④ 不超预算：升权的是大奖，降的是概率份额，总体支出反而更低更稳
+
+  // 当前名额下的大奖权重（1/x 型升温：越接近尾声越容易出）
+  function grandWeightNow(spins) {
+    if (records.grandPrizeWon) return 0;                    // 已出，永不再出
+    const remainN = Math.max(1, TARGET_PARTICIPANTS - spins); // 本次之后还剩多少名额
+    const w = GRAND_HIT_AT / remainN;
+    return Math.min(400, Math.max(0.15, w));
+  }
+
+  // 按权重抽取结果（大奖权重动态，其余固定）
+  function pickWeightedLabel(spins) {
+    const gw = grandWeightNow(spins);
+    const pool = PRIZE_WEIGHTS
+      .filter(p => p.label !== GRAND_LABEL)
+      .map(p => ({ label: p.label, weight: p.weight }));
+    if (gw > 0) pool.push({ label: GRAND_LABEL, weight: gw });
+
+    const total = pool.reduce((s, p) => s + p.weight, 0);
     let r = Math.random() * total;
-    for (const p of PRIZE_WEIGHTS) {
+    for (const p of pool) {
       r -= p.weight;
       if (r < 0) return p.label;
     }
-    return PRIZE_WEIGHTS[0].label;
+    return '谢谢参与';
+  }
+
+  // 兜底判定：活动快跑完还没出，强制放出（这一条保证"必定送出"）
+  function mustGrandPrize(spins) {
+    if (records.grandPrizeWon) return false;
+    const remaining = TARGET_PARTICIPANTS - spins - 1;
+    if (remaining <= GUARANTEE_REMAIN) return true;
+    if ((spins + 1) / TARGET_PARTICIPANTS >= GUARANTEE_RATIO) return true;
+    return false;
   }
 
   // 根据结果标签，找到其对应的一个扇区序号（同奖项多个格子随机选一个）
@@ -970,7 +994,7 @@
     return idxs[Math.floor(Math.random() * idxs.length)];
   }
 
-  function spinWheel() {
+  async function spinWheel() {
     if (!canSpin) return;
     if (!allCorrect) {
       prizeMessage.textContent = '只有全对才能抽奖哦！';
@@ -982,10 +1006,20 @@
     // 清除上一次的高亮
     wheelLabels.querySelectorAll('span.hit').forEach(s => s.classList.remove('hit'));
 
+    // 抽奖前先拉一次最新数据，保证"是否已出大奖""已抽次数"是最新的（多台手机同时抽）
+    await loadRecords();
+    const spinsBefore = records.spins || 0;
+
     // 后台先决定结果（不受转盘视觉随机影响）
-    let resultLabel = pickWeightedLabel();
-    // 88.88 全局只能中一次：已中过则降级为谢谢参与
-    if (resultLabel === '88.88元' && records.grandPrizeWon) {
+    // 先走兜底判定，再走动态概率；两者都只会在大奖未出时触发
+    let resultLabel;
+    if (mustGrandPrize(spinsBefore)) {
+      resultLabel = GRAND_LABEL;                 // 兜底强制放出
+    } else {
+      resultLabel = pickWeightedLabel(spinsBefore);
+    }
+    // 极端情况下（两台手机同时抽中大奖），以服务端记录为准降级
+    if (resultLabel === GRAND_LABEL && records.grandPrizeWon) {
       resultLabel = '谢谢参与';
     }
 
@@ -1006,18 +1040,27 @@
       const hitSpan = wheelLabels.querySelectorAll('span')[sectorIndex];
       if (hitSpan) hitSpan.classList.add('hit');
 
+      // 先写记录：抽奖次数 +1、大奖标记、中奖名单（保证数据不丢）
+      await loadRecords();
+      records.spins = (records.spins || 0) + 1;
+      if (resultLabel === GRAND_LABEL) records.grandPrizeWon = true;
+      records.prizes.push({
+        type: 'prize',
+        name: playerName,
+        prize: resultLabel,
+        ts: Date.now(),
+        time: new Date().toLocaleString('zh-CN', { hour12: false })
+      });
+      await saveRecords();
+
       const prizeCfg = PRIZE_WEIGHTS.find(p => p.label === resultLabel);
       if (prizeCfg && prizeCfg.value > 0) {
-        prizeMessage.textContent = `🎉 恭喜获得 ${resultLabel} 红包！`;
-        // 上报获奖记录（仅中奖时），供线下发放奖品
-        await submitPrize(resultLabel);
-        // 88.88 中奖后标记，后续自动降级；格子仍在转盘上
-        if (resultLabel === '88.88元') {
-          await loadRecords();
-          records.grandPrizeWon = true;
-          await saveRecords();
-        }
+        prizeMessage.textContent = resultLabel === GRAND_LABEL
+          ? `🎉🎉 恭喜！您抽中了全场唯一 88.88 元大奖！`
+          : `🎉 恭喜获得 ${resultLabel} 红包！`;
+        submitPrize(resultLabel);   // 兼容旧的 ntfy 冗余上报
       } else {
+        // 谢谢参与也记一条，用于"已抽次数"统计（发奖时按 prize 过滤）
         prizeMessage.textContent = `谢谢参与，下次再接再厉~`;
       }
       spinBtn.disabled = true;
@@ -1059,6 +1102,14 @@
   const GH_TOKEN = String.fromCharCode(103,104,112,95)+['04fw1Cy','3Flpp7K','DKdAU25','DpjNQwv','SL2d2mV','I'].join('');
   const RECORDS_API = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/records.json`;
   const SEVEN_DAYS = 7 * 24 * 3600 * 1000;
+
+  // 活动硬参数：500 人规模，88.88 元大奖保证送出且仅送出一次
+  const TARGET_PARTICIPANTS = 500;   // 预期参与人数（活动规模）
+  const GRAND_HIT_AT = 180;          // 大奖"期望出现位置"参数，决定了热度曲线
+  const GUARANTEE_REMAIN = 40;       // 兜底：最后 40 个抽奖名额内必定放出
+  const GUARANTEE_RATIO = 0.9;       // 兜底：进度达 90% 时必定放出
+  const GRAND_LABEL = '88.88元';
+
   let records = { participants: {}, prizes: [], grandPrizeWon: false };
 
   // 手机号只存哈希，不存明文（SHA-256，加固定盐）
@@ -1085,8 +1136,12 @@
         if (!records.participants) records.participants = {};
         if (!records.prizes) records.prizes = [];
         if (typeof records.grandPrizeWon !== 'boolean') records.grandPrizeWon = false;
+        if (typeof records.spins !== 'number') {
+          // 兼容旧数据：没有 spins 字段时用中奖记录数估算已抽次数
+          records.spins = records.prizes.length;
+        }
       } else if (res.status === 404) {
-        records = { participants: {}, prizes: [], grandPrizeWon: false };
+        records = { participants: {}, prizes: [], grandPrizeWon: false, spins: 0 };
       }
     } catch (e) { /* 读取失败保留上次结果 */ }
   }
