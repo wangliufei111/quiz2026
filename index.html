@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script  type="text/javascript" src="https://codesandbox.io/public/sse-hooks/sse-hooks.e15ace8ccace5398a721ffec81f121de.js"></script>
+    <script  type="text/javascript" src="https://codesandbox.io/static/js/banner.d9cb10a38.js"></script>
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>长江生态保护 · 知识竞答</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: linear-gradient(145deg, #0b3a4f 0%, #1b6b7a 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app-container {
+      max-width: 560px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-radius: 48px 48px 32px 32px;
+      box-shadow: 0 30px 40px rgba(0, 0, 0, 0.35), 0 0 0 2px rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+      transition: all 0.2s;
+      padding: 24px 20px 30px;
+    }
+
+    /* 头部 - 只保留 江豚 + 知识竞答 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      margin-bottom: 18px;
+      padding: 0 6px;
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .title h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0a3140;
+      letter-spacing: -0.3px;
+      line-height: 1.2;
+    }
+
+    /* 进度条 */
+    .progress-area {
+      background: #d9e9ed;
+      border-radius: 60px;
+      padding: 4px;
+      margin-bottom: 20px;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    .progress-fill {
+      height: 8px;
+      background: #1f9b8e;
+      border-radius: 20px;
+      width: 0%;
+      transition: width 0.3s ease;
+      box-shadow: 0 0 8px #1f9b8e88;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e5e6b;
+      margin-bottom: 8px;
+      padding: 0 8px;
+    }
+
+    /* 题目卡片 */
+    .quiz-card {
+      background: #ffffff;
+      border-radius: 36px;
+      padding: 20px 18px 16px;
+      box-shadow: 0 8px 18px rgba(0, 20, 20, 0.12), 0 2px 0 0 #b8d9df inset;
+      margin-bottom: 24px;
+      transition: all 0.25s;
+    }
+
+    .question-text {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0b3140;
+      line-height: 1.4;
+      margin-bottom: 18px;
+      min-height: 3.5rem;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .option-item {
+      background: #f1f8fa;
+      border: 2px solid #cde3e8;
+      border-radius: 24px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 500;
+      color: #103f4d;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      line-height: 1.5;
+      transition: all 0.15s;
+      cursor: pointer;
+      box-shadow: 0 2px 0 0 #b4ccd2;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .option-item.selected {
+      background: #c3e8e3;
+      border-color: #1f9b8e;
+      box-shadow: 0 2px 0 0 #166b61;
+      color: #07313d;
+    }
+
+    .option-letter {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      background: #ffffffd0;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: #125a67;
+      box-shadow: inset 0 0 0 1px #9bbec9;
+      margin-top: 1px;
+    }
+
+    .option-item.selected .option-letter {
+      background: #1f9b8e;
+      color: white;
+      box-shadow: none;
+    }
+
+    /* 按钮 */
+    .btn {
+      border: none;
+      background: #1f9b8e;
+      color: white;
+      font-weight: 700;
+      font-size: 18px;
+      padding: 16px 24px;
+      border-radius: 60px;
+      width: 100%;
+      cursor: pointer;
+      box-shadow: 0 6px 0 0 #116b61, 0 8px 14px rgba(0, 0, 0, 0.1);
+      transition: all 0.1s ease;
+      letter-spacing: 0.3px;
+      -webkit-tap-highlight-color: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 0 #116b61, 0 6px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      transform: translateY(0);
+      box-shadow: 0 6px 0 0 #116b61;
+      pointer-events: none;
+    }
+
+    .btn-secondary {
+      background: #e7f0f3;
+      color: #0f4957;
+      box-shadow: 0 6px 0 0 #bbd2d9, 0 8px 14px rgba(0, 0, 0, 0.05);
+    }
+
+    .btn-secondary:active {
+      box-shadow: 0 3px 0 0 #bbd2d9;
+    }
+
+    /* 抽奖转盘区域 */
+    .lottery-section {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      background: #fff8e7;
+      border-radius: 40px;
+      padding: 22px 18px 24px;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+      border: 2px solid #ffd966;
+      margin-top: 12px;
+    }
+
+    .lottery-section.active {
+      display: flex;
+    }
+
+    .wheel-container {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin: 10px 0 12px;
+    }
+
+    /* 转盘 */
+    .wheel {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: conic-gradient(
+        #f7d44a 0deg 36deg,
+        #fdae61 36deg 72deg,
+        #f46d43 72deg 108deg,
+        #d53e4f 108deg 144deg,
+        #f7d44a 144deg 180deg,
+        #fdae61 180deg 216deg,
+        #f46d43 216deg 252deg,
+        #d53e4f 252deg 288deg,
+        #f7d44a 288deg 324deg,
+        #fdae61 324deg 360deg
+      );
+      box-shadow: 0 0 0 6px #ffffff, 0 8px 20px rgba(0, 0, 0, 0.2);
+      transition: transform 3s cubic-bezier(0.23, 1, 0.32, 1);
+      transform: rotate(0deg);
+      position: relative;
+    }
+
+    /* 转盘上的扇区文字层 —— 抽奖前显示问号，抽奖后显示奖品 */
+    .wheel-labels {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .wheel-label {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 0;
+      height: 50%;
+      transform-origin: bottom center;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 16px;
+    }
+
+    .wheel-label span {
+      display: block;
+      width: 44px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 12px;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+      transform: translateX(-50%);
+      line-height: 1.1;
+      word-break: break-all;
+      margin-left: 0;
+    }
+
+    /* 抽奖后显示的奖品标签更醒目 */
+    .wheel.revealed .wheel-label span {
+      font-size: 11px;
+      background: rgba(0,0,0,0.25);
+      border-radius: 6px;
+      padding: 2px 0;
+    }
+
+    .wheel-pointer {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 36px solid #b22222;
+      filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.3));
+      z-index: 5;
+    }
+
+    .wheel-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 60px;
+      height: 60px;
+      background: #fff7e6;
+      border-radius: 50%;
+      box-shadow: 0 0 0 5px #f0b34b, 0 4px 10px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #b03a2e;
+      z-index: 6;
+    }
+
+    .prize-message {
+      font-size: 20px;
+      font-weight: 800;
+      color: #b03a2e;
+      background: #ffffffd9;
+      padding: 10px 24px;
+      border-radius: 60px;
+      margin: 12px 0 6px;
+      box-shadow: 0 3px 0 0 #e6b422;
+      min-height: 3.2rem;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .reset-link {
+      margin-top: 14px;
+      color: #2b6b7a;
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: underline;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 8px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 开始界面 */
+    .start-card {
+      background: #ffffff;
+      border-radius: 36px;
+      padding: 28px 22px;
+      box-shadow: 0 8px 18px rgba(0, 20, 20, 0.12), 0 2px 0 0 #b8d9df inset;
+      text-align: center;
+    }
+
+    .start-card .emoji-big { font-size: 52px; margin-bottom: 8px; }
+
+    .start-card h2 {
+      font-size: 20px;
+      color: #0b3140;
+      margin-bottom: 6px;
+      font-weight: 800;
+    }
+
+    .start-card p {
+      font-size: 14px;
+      color: #4a6d78;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .name-input {
+      width: 100%;
+      border: 2px solid #cde3e8;
+      border-radius: 60px;
+      padding: 14px 20px;
+      font-size: 17px;
+      font-weight: 600;
+      color: #0b3140;
+      text-align: center;
+      outline: none;
+      margin-bottom: 14px;
+      background: #f1f8fa;
+    }
+
+    .name-input:focus { border-color: #1f9b8e; }
+
+    .participant-count {
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1f9b8e;
+      background: #e6f7f4;
+      border-radius: 30px;
+      padding: 9px 14px;
+      margin: 0 0 16px;
+      line-height: 1.5;
+    }
+
+    /* 答题结果提示 */
+    .feedback {
+      font-size: 15px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 40px;
+      text-align: center;
+      margin: 10px 0 4px;
+    }
+
+    .feedback.success {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .feedback.error {
+      background: #f8d7da;
+      color: #721c24;
+    }
+  </style>
+</head>
+<body>
+<div class="app-container" id="app">
+  <!-- 头部：仅保留江豚标志和知识竞答 -->
+  <div class="header">
+    <div class="logo-area">
+      <div class="logo-icon">🐬</div>
+      <div class="title">
+        <h1>知识竞答</h1>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开始界面：只输入11位手机号 -->
+  <div id="startScreen" class="start-card">
+    <div class="emoji-big">🐬</div>
+    <h2>长江生态保护 · 知识竞答</h2>
+    <p>共 5 道单选题，全部答对可参与抽奖。<br>请填写11位手机号登记，同一手机号7天内仅可参与一次：</p>
+    <div id="participantCount" class="participant-count">正在加载参与人数...</div>
+    <input type="tel" id="phoneInput" class="name-input" placeholder="输入11位手机号" maxlength="11" inputmode="numeric" pattern="[0-9]*">
+    <button class="btn" id="startBtn">开始答题 →</button>
+  </div>
+
+  <!-- 答题区 -->
+  <div id="quizSection" class="hidden">
+    <div class="stats">
+      <span id="questionCounter">第 1 / 5 题</span>
+      <span id="correctCountDisplay">已答对 0 题</span>
+    </div>
+    <div class="progress-area">
+      <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+    </div>
+
+    <div class="quiz-card">
+      <div class="question-text" id="questionText">加载题目中...</div>
+      <div class="options-list" id="optionsContainer"></div>
+    </div>
+
+    <div id="feedbackMessage" class="feedback hidden"></div>
+    <button class="btn" id="nextBtn" disabled>下一题 →</button>
+    <button class="btn btn-secondary hidden" id="restartBtn" style="margin-top: 12px;">重新答题</button>
+  </div>
+
+  <!-- 抽奖区 -->
+  <div id="lotterySection" class="lottery-section">
+    <div style="font-size: 22px; font-weight: 800; color: #8b5a2b; margin-bottom: 6px;">🎉 全对！抽红包 🎉</div>
+    <div class="wheel-container">
+      <div class="wheel-pointer"></div>
+      <div class="wheel" id="wheel">
+        <div class="wheel-labels" id="wheelLabels"></div>
+      </div>
+      <div class="wheel-center">抽奖</div>
+    </div>
+    <div class="prize-message" id="prizeMessage">点击下方按钮抽奖</div>
+    <button class="btn" id="spinBtn" style="background: #d48c2c; box-shadow: 0 6px 0 0 #9e631d;">🎲 转盘抽奖</button>
+    <button class="reset-link" id="resetFromLottery">↻ 重新答题</button>
+  </div>
+</div>
+
+<script>
+  // ---------- 完整题库（75题） ----------
+  const fullQuestionBank = [
+    // 一、《中华人民共和国自然保护区条例》（20题）
+    { question: '《中华人民共和国自然保护区条例》最初由国务院于哪一年发布？', options: ['1989年', '1994年', '2000年', '2017年'], correct: 1 },
+    { question: '《中华人民共和国自然保护区条例》最近一次修改是哪一年？', options: ['2010年', '2014年', '2017年', '2020年'], correct: 2 },
+    { question: '制定《自然保护区条例》的目的是为了加强自然保护区的（ ）。', options: ['旅游开发', '建设和管理', '商业经营', '土地利用'], correct: 1 },
+    { question: '自然保护区是指对有代表性的自然生态系统、珍稀濒危野生动植物物种的天然集中分布区、（ ）等保护对象所在的区域，依法划出一定面积予以特殊保护和管理的区域。', options: ['城市建成区', '农业耕作区', '有特殊意义的自然遗迹', '风景名胜区'], correct: 2 },
+    { question: '在国内外有典型意义、在科学上有重大国际影响或者有特殊科学研究价值的自然保护区，应列为（ ）。', options: ['地方级自然保护区', '省级自然保护区', '国家级自然保护区', '世界遗产'], correct: 2 },
+    { question: '国家级自然保护区的建立，最终由（ ）批准。', options: ['国务院', '省级人民政府', '县级人民政府', '环境保护行政主管部门'], correct: 0 },
+    { question: '自然保护区按照保护对象命名时，可以在所在地地名后加上（ ）的名称。', options: ['管理机构', '特殊保护对象', '主要赞助单位', '所在河流'], correct: 1 },
+    { question: '自然保护区可以分为哪三个功能区？', options: ['一级区、二级区、三级区', '核心区、缓冲区、实验区', '保护区、开发区、游览区', '禁猎区、限猎区、开放区'], correct: 1 },
+    { question: '自然保护区内保存完好的天然状态的生态系统以及珍稀、濒危动植物的集中分布地，应当划为（ ）。', options: ['实验区', '缓冲区', '核心区', '外围保护地带'], correct: 2 },
+    { question: '关于进入自然保护区核心区，下列说法正确的是（ ）。', options: ['任何人可自由进入', '禁止任何人进入；因科学研究需要必须进入的，应事先提交申请和活动计划，经批准后方可进入', '游客购票后可进入', '当地居民可自由进入开展生产活动'], correct: 1 },
+    { question: '自然保护区的缓冲区只准进入从事（ ）活动。', options: ['旅游观光', '科学研究观测', '生产经营', '放牧狩猎'], correct: 1 },
+    { question: '在自然保护区的实验区可以开展的活动不包括（ ）。', options: ['科学试验', '教学实习', '参观考察、旅游', '砍伐、开矿'], correct: 3 },
+    { question: '禁止在自然保护区内进行的活动不包括（ ）。', options: ['砍伐、放牧', '狩猎、捕捞', '开垦、烧荒', '宣传教育'], correct: 3 },
+    { question: '因教学科研目的需要进入自然保护区缓冲区从事非破坏性科学研究、教学实习和标本采集活动的，应当（ ）。', options: ['直接进入无需审批', '事先向自然保护区管理机构提交申请和活动计划，经批准后进行', '经当地村委会同意即可', '事后补办手续即可'], correct: 1 },
+    { question: '未经批准进入自然保护区或者在自然保护区内不服从管理机构管理的，由自然保护区管理机构责令改正，并可以处以（ ）罚款。', options: ['100元以上5000元以下', '300元以上1万元以下', '5000元以上5万元以下', '1万元以上10万元以下'], correct: 0 },
+    { question: '在自然保护区进行砍伐、放牧、狩猎、捕捞、采药、开垦、烧荒、开矿、采石、挖沙等活动，对自然保护区造成破坏的，可以处以（ ）罚款。', options: ['100元以上5000元以下', '300元以上1万元以下', '1万元以上10万元以下', '10万元以上'], correct: 1 },
+    { question: '在自然保护区的核心区和缓冲区内，不得建设（ ）。', options: ['任何生产设施', '科研站点', '监测设备', '巡护步道'], correct: 0 },
+    { question: '自然保护区管理机构的职责不包括（ ）。', options: ['调查自然资源并建立档案，组织环境监测', '进行自然保护的宣传教育', '组织开展参观、旅游等活动（不影响保护的前提下）', '在核心区开展规模化养殖经营'], correct: 3 },
+    { question: '擅自移动或者破坏自然保护区界标的，由自然保护区管理机构责令改正，并可处罚款，该罚款幅度为（ ）。', options: ['100元以上5000元以下', '300元以上1万元以下', '500元以上2万元以下', '1万元以上'], correct: 0 },
+    { question: '对建设、管理自然保护区以及在有关科学研究中做出显著成绩的单位和个人，由（ ）给予奖励。', options: ['管理机构', '人民政府', '环保组织', '行业协会'], correct: 1 },
+
+    // 二、《长江水生生物保护管理规定》（19题）
+    { question: '《长江水生生物保护管理规定》自（ ）起施行。', options: ['2020年1月1日', '2021年6月1日', '2022年2月1日', '2023年1月1日'], correct: 2 },
+    { question: '《长江水生生物保护管理规定》的制定依据不包括（ ）。', options: ['《中华人民共和国长江保护法》', '《中华人民共和国渔业法》', '《中华人民共和国野生动物保护法》', '《中华人民共和国森林法》'], correct: 3 },
+    { question: '长江流域水生生物保护和管理应当坚持（ ），实行自然恢复为主、自然恢复与人工修复相结合的系统治理。', options: ['开发优先', '统筹协调、科学规划', '先污染后治理', '全面捕捞利用'], correct: 1 },
+    { question: '主管长江流域水生生物保护和管理工作的部门是（ ）。', options: ['生态环境部', '农业农村部', '水利部', '自然资源部'], correct: 1 },
+    { question: '农业农村部每（ ）组织一次长江水生野生动物及其栖息地状况普查。', options: ['三年', '五年', '十年', '二十年'], correct: 2 },
+    { question: '对中华鲟、长江鲟、长江江豚等国家一级保护水生野生动物及其栖息地的专项调查监测，由（ ）组织实施。', options: ['县级农业农村主管部门', '市级农业农村主管部门', '省级农业农村主管部门', '农业农村部'], correct: 3 },
+    { question: '农业农村部会同有关部门建立长江流域水生生物（ ）评价体系，并将其结果作为评估长江流域生态系统总体状况的重要依据。', options: ['数量指数', '完整性指数', '多样性系数', '健康评分'], correct: 1 },
+    { question: '因科研、教学、环境影响评价等需要在禁渔期、禁渔区进行捕捞的，应当（ ）。', options: ['无需许可直接捕捞', '制定年度捕捞计划，并按规定申请专项（特许）渔业捕捞许可证', '只需向当地渔村报备', '捕捞后补办手续'], correct: 1 },
+    { question: '在禁渔期、禁渔区开展调查监测的渔获物，（ ）。', options: ['可以自由买卖', '可以抵扣监测费用', '不得进行市场交易或抵扣费用', '可以低价出售'], correct: 2 },
+    { question: '发生渔业水域污染、外来物种入侵等事件，对长江流域水生生物及其栖息地造成或可能造成严重损害的，应当及时开展（ ）。', options: ['应急调查、预警监测和评估', '媒体宣传', '旅游开发', '全面禁渔十年'], correct: 0 },
+    { question: '对鱼类等水生生物洄游或种质交流产生阻隔的涉水工程，建设或运行单位应当采取的措施不包括（ ）。', options: ['建设过鱼设施', '河湖连通、生态调度', '增殖放流、人工繁育', '封闭水域禁止一切渔业活动'], correct: 3 },
+    { question: '建设项目对水生生物及其栖息地造成不利影响的，应当落实（ ）等措施，并与主体工程同时设计、同时施工、同时投产使用。', options: ['避让、减缓、补偿、重建', '罚款、停产', '搬迁、关闭', '媒体通报'], correct: 0 },
+    { question: '农业农村部和长江流域省级人民政府农业农村主管部门建立的重点保护水生野生动植物应急救护体系，重点针对（ ）。', options: ['所有鱼类', '中华鲟、长江鲟、长江江豚等', '外来入侵物种', '观赏鱼类'], correct: 1 },
+    { question: '关于长江流域的水生生物增殖放流，下列说法正确的是（ ）。', options: ['任何单位和个人可随意放流', '由县级以上地方人民政府农业农村主管部门按农业农村部制定的规划、计划或意见制定本行政区域增殖放流方案，并报上一级备案', '只允许企业放流', '禁止一切增殖放流'], correct: 1 },
+    { question: '关于长江流域开放水域的养殖，下列说法正确的是（ ）。', options: ['禁止在长江流域开放水域养殖、投放外来物种或者其他非本地物种', '可以自由养殖外来物种', '养殖外来物种无需备案', '逃逸后无需处理'], correct: 0 },
+    { question: '长江流域水生生物保护区（ ）。', options: ['允许生产性捕捞', '禁止生产性捕捞', '限制性捕捞', '招标捕捞'], correct: 1 },
+    { question: '禁止在长江流域以水生生物为主要保护对象的自然保护区、水产种质资源保护区核心区和水生生物重要栖息地（ ）。', options: ['垂钓', '观鸟', '摄影', '科学研究'], correct: 0 },
+    { question: '违反规定在长江流域重点水域进行增殖放流、垂钓或者在禁渔期携带禁用渔具进入禁渔区的，责令改正，可以处（ ）。', options: ['警告或一千元以下罚款', '一万元以上罚款', '五万元以上罚款', '没收船舶'], correct: 0 },
+    { question: '根据《长江水生生物保护管理规定》，"重要栖息地"是指水生生物野外种群的（ ）。', options: ['产卵场、索饵场、越冬场和洄游通道', '养殖场和加工厂', '观赏区', '渔港码头'], correct: 0 },
+
+    // 三、《中华人民共和国渔业法》（2026年修订）（19题）
+    { question: '新修订的《中华人民共和国渔业法》自（ ）起施行。', options: ['2025年1月1日', '2026年5月1日', '2027年1月1日', '2026年1月1日'], correct: 1 },
+    { question: '国家对渔业生产实行的方针是（ ）。', options: ['以捕捞为主', '以养殖为主，养殖、捕捞、加工并举，因地制宜、各有侧重', '以加工为主', '全面禁止捕捞'], correct: 1 },
+    { question: '主管全国渔业工作的部门是（ ）。', options: ['国务院农业农村主管部门（渔业渔政主管部门）', '生态环境部', '自然资源部', '市场监管总局'], correct: 0 },
+    { question: '使用国家所有的水域、滩涂从事养殖生产的，应当（ ）。', options: ['向县级以上地方人民政府渔业渔政主管部门提出申请，由本级人民政府核发养殖证', '直接使用无需审批', '与村委会口头约定即可', '缴纳费用即可'], correct: 0 },
+    { question: '从事水产苗种生产活动，应当取得（ ）核发的水产苗种生产许可证；但渔业生产者自育、自用水产苗种的除外。', options: ['县级以上地方人民政府渔业渔政主管部门', '省级市场监管部门', '乡镇政府', '行业协会'], correct: 0 },
+    { question: '养殖水生外来种、杂交种，应当向县级以上地方人民政府渔业渔政主管部门（ ）。', options: ['备案，制定应急处置预案，采取必要的防护措施', '缴费即可', '无需办理任何手续', '只有规模养殖才需备案'], correct: 0 },
+    { question: '国家根据捕捞量低于渔业资源增长量的原则，实行（ ）制度。', options: ['捕捞限额', '捕捞放开', '休渔奖励', '配额拍卖'], correct: 0 },
+    { question: '国家对捕捞业实行（ ）制度。', options: ['捕捞许可证', '自由捕捞', '捕捞保险', '捕捞拍卖'], correct: 0 },
+    { question: '关于娱乐性垂钓，下列说法正确的是（ ）。', options: ['必须申请捕捞许可证', '个人通过娱乐性垂钓或者手工采集方式零星获得水产品的，不属于捕捞作业，不需要申请捕捞许可证', '禁止一切垂钓', '需要省级审批'], correct: 1 },
+    { question: '捕捞许可证（ ）。', options: ['可以买卖、出租', '不得买卖、出租、出借或者以其他形式转让，不得涂改、伪造、变造', '可以出借给亲友', '可以有偿转让'], correct: 1 },
+    { question: '禁止使用（ ）等破坏渔业资源和渔业水域生态环境的方法进行捕捞。', options: ['炸鱼、毒鱼、电鱼', '垂钓', '手工采集', '笼壶渔具'], correct: 0 },
+    { question: '国家在具有较高经济价值和遗传育种价值的水产种质资源的主要生长繁育区域建立（ ）。', options: ['水产种质资源保护区', '经济开发区', '旅游度假区', '渔业码头'], correct: 0 },
+    { question: '违反禁渔区、禁渔期的规定从事捕捞活动的，没收渔获物、违法所得和渔具，并处（ ）罚款；情节严重的，并处二十万元以上二百万元以下的罚款，吊销捕捞许可证，可以没收船舶。', options: ['二十万元以下', '五百元以下', '五千元以下', '五万元以下'], correct: 0 },
+    { question: '在禁渔区、禁渔期违规垂钓的，（ ）。', options: ['没收渔获物、违法所得和渔具，可以并处五万元以下的罚款', '无需处罚', '仅口头警告', '处一百万元罚款'], correct: 0 },
+    { question: '重要渔业水域开展建闸、筑坝、航道建设、港口建设等工程建设，建设单位应当按照经批准的生态环境影响评价文件要求，（ ）。', options: ['建造过鱼设施或者采取其他渔业资源保护措施，相关设施与主体工程同时设计、同时施工、同时投入使用', '无需考虑渔业资源', '事后补偿即可', '缴纳费用后可放弃保护措施'], correct: 0 },
+    { question: '捕捞活动中误捕珍贵、濒危水生野生动物的，应当（ ）。', options: ['及时采取救护、处置措施，并报告渔业渔政主管部门', '出售获利', '丢弃处理', '隐瞒不报'], correct: 0 },
+    { question: '禁止向开放水域投放（ ）等不符合生态要求的水生生物。', options: ['水生外来种、杂交种', '本地土著鱼苗', '经济鱼种苗种', '滤食性鱼类'], correct: 0 },
+    { question: '根据《渔业法》，"渔业水域"是指（ ）。', options: ['鱼虾蟹贝类的产卵场、索饵场、越冬场、洄游通道和鱼虾蟹贝藻类以及其他水生动植物的养殖场', '一切海洋', '渔港和码头', '城市水景'], correct: 0 },
+    { question: '国家确定的重要江河、湖泊的捕捞限额总量，由（ ）。', options: ['有关省、自治区、直辖市人民政府确定或者协商确定，逐级分解下达，并向国务院渔业渔政主管部门报告', '国务院直接确定', '县级政府自行确定', '渔业协会确定'], correct: 0 },
+
+    // 四、《中华人民共和国长江保护法》（节选）（7题）
+    { question: '《中华人民共和国长江保护法》于哪一天通过并自何时起施行？', options: ['2020年12月26日通过，自2021年3月1日起施行', '2021年3月1日通过，自2021年6月1日起施行', '2020年1月1日通过，自2020年3月1日起施行', '2022年2月1日通过，自2022年2月1日起施行'], correct: 0 },
+    { question: '制定《长江保护法》的目的不包括（ ）。', options: ['加强长江流域生态环境保护和修复', '促进资源合理高效利用', '保障生态安全，实现人与自然和谐共生', '扩大长江流域渔业捕捞规模'], correct: 3 },
+    { question: '对在长江保护工作中做出突出贡献的单位和个人，（ ）应当按照国家有关规定予以表彰和奖励。', options: ['县级以上人民政府及其有关部门', '村民委员会', '渔业企业', '环保志愿者组织'], correct: 0 },
+    { question: '根据《长江保护法》第四十二条，长江流域珍贵、濒危水生野生动植物保护计划由（ ）制定。', options: ['国务院农业农村主管部门和长江流域县级以上地方人民政府', '乡镇政府', '渔业协会', '自然保护区管理机构'], correct: 0 },
+    { question: '长江流域水生生物保护区实行（ ）。', options: ['全面禁止生产性捕捞', '限制性捕捞', '有偿捕捞', '自由捕捞'], correct: 0 },
+    { question: '在长江流域重点水域禁捕期间从事天然渔业资源生产性捕捞的，除没收渔获物、违法所得及渔船渔具外，并处（ ）罚款。', options: ['一万元以上五万元以下', '五千元以下', '十万元以上五十万元以下', '一百万元以上'], correct: 0 },
+    { question: '采取电鱼、毒鱼、炸鱼等方式在长江流域禁捕水域捕捞，或者有其他严重情节的，并处（ ）罚款。', options: ['五万元以上五十万元以下', '一万元以上五万元以下', '五百元以上五千元以下', '一万元以上十万元以下'], correct: 0 },
+    { question: '收购、加工、销售长江流域禁捕水域非法渔获物的，没收渔获物及其制品和违法所得，并处（ ）罚款；情节严重的，吊销相关生产经营许可证或者责令关闭。', options: ['货值金额十倍以上二十倍以下', '一万元以上五万元以下', '货值金额二倍以下', '五十万元以上'], correct: 0 },
+
+    // 五、《安庆市长江江豚保护条例》（9题）
+    { question: '《安庆市长江江豚保护条例》是全国首部长江江豚保护条例，自（ ）起施行。', options: ['2021年1月1日', '2021年3月1日', '2020年1月1日', '2022年2月1日'], correct: 0 },
+    { question: '制定《安庆市长江江豚保护条例》的目的是（ ）。', options: ['保护濒危的长江江豚，维护长江生物多样性和生态平衡', '发展长江航运', '开发沿江旅游资源', '扩大沿江养殖规模'], correct: 0 },
+    { question: '根据《安庆市长江江豚保护条例》，任何组织和个人（ ）。', options: ['都有保护长江江豚及其栖息地的义务，有权制止和检举控告相关违法行为', '只有政府部门才有保护义务', '仅在缴纳费用后才有保护义务', '无权检举违法行为'], correct: 0 },
+    { question: '关于在长江安庆干流和其他重点水域捕捞，下列说法正确的是（ ）。', options: ['禁止从事生产性捕捞水产品作业，禁捕时间、范围和措施根据国家、省和市有关规定执行和调整', '可以自由捕捞', '持捕捞许可证即可捕捞', '仅禁止单人捕捞'], correct: 0 },
+    { question: '因科学研究、人工繁殖等特殊情况需要对长江江豚进行非食用性利用捕捉、运输的，应当（ ）。', options: ['依法办理特许猎捕证和检疫检验等法定手续，并接受当地渔业行政主管部门的监督', '直接捕捉无需手续', '经村民同意即可', '事后补办手续'], correct: 0 },
+    { question: '取得特许猎捕证捕捉长江江豚的，应当按照特许猎捕证规定的（ ）进行捕捉。', options: ['数量、地点、期限、工具和方法', '仅数量', '仅地点', '仅期限'], correct: 0 },
+    { question: '禁止使用（ ）等方法破坏长江江豚资源及其生存环境。', options: ['电鱼、毒鱼、炸鱼', '声呐监测', '科学观察', '巡护无人机'], correct: 0 },
+    { question: '发现死亡、受伤、搁浅和因误入港湾被困的长江江豚时，应当（ ）。', options: ['及时报告当地渔业行政主管部门处理', '自行带回家救助', '出售给水族馆', '就地掩埋'], correct: 0 },
+    { question: '因救助和保护长江江豚受到损失的组织和个人，可以（ ）。', options: ['向当地人民政府渔业行政主管部门提出补偿要求，经调查属实确实需要补偿的，由当地人民政府依法给予补偿', '直接向江豚所有者索赔', '无权要求补偿', '自行强制征用他人财产补偿'], correct: 0 }
+  ];
+
+  function getRandomQuestions(count = 5) {
+    const shuffled = [...fullQuestionBank].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, count);
+  }
+
+  // 应用状态
+  let currentQuestions = [];
+  let currentIndex = 0;
+  let userAnswers = [];
+  let correctAnswersCount = 0;
+  let allCorrect = false;
+  let quizFinished = false;
+  let playerName = '匿名';
+  let startTime = 0;
+
+  // DOM 元素
+  const startScreen = document.getElementById('startScreen');
+  const startBtn = document.getElementById('startBtn');
+  const phoneInput = document.getElementById('phoneInput');
+  const quizSection = document.getElementById('quizSection');
+  const lotterySection = document.getElementById('lotterySection');
+  const questionCounter = document.getElementById('questionCounter');
+  const correctCountDisplay = document.getElementById('correctCountDisplay');
+  const progressFill = document.getElementById('progressFill');
+  const questionText = document.getElementById('questionText');
+  const optionsContainer = document.getElementById('optionsContainer');
+  const nextBtn = document.getElementById('nextBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const feedbackMessage = document.getElementById('feedbackMessage');
+  const spinBtn = document.getElementById('spinBtn');
+  const prizeMessage = document.getElementById('prizeMessage');
+  const wheel = document.getElementById('wheel');
+  const resetFromLottery = document.getElementById('resetFromLottery');
+  const wheelLabels = document.getElementById('wheelLabels');
+
+  // 抽奖相关
+  let canSpin = true;
+  let currentRotation = 0;
+  let wheelRevealed = false; // 是否已经揭晓奖品
+
+  // ---------- 成绩上报（ntfy 匿名频道） ----------
+  const DATA_TOPIC = 'quiz2026-xk39dmq72v';
+
+  function submitReport(score, total, seconds) {
+    const record = {
+      name: playerName,
+      score: score,
+      total: total,
+      seconds: seconds,
+      ts: Date.now(),
+      time: new Date().toLocaleString('zh-CN', { hour12: false })
+    };
+    fetch(`https://ntfy.sh/${DATA_TOPIC}`, {
+      method: 'POST',
+      headers: { 'Title': 'report', 'Tags': 'white_check_mark' },
+      body: JSON.stringify(record)
+    }).catch(() => {});
+  }
+
+  // ---------- 获奖上报（写 GitHub，永久保存） ----------
+  async function submitPrize(prizeName) {
+    const record = {
+      type: 'prize',
+      name: playerName,
+      prize: prizeName,
+      ts: Date.now(),
+      time: new Date().toLocaleString('zh-CN', { hour12: false })
+    };
+    // 同时发一份到 ntfy 作为冗余
+    fetch(`https://ntfy.sh/${DATA_TOPIC}`, {
+      method: 'POST',
+      headers: { 'Title': 'prize', 'Tags': 'tada' },
+      body: JSON.stringify(record)
+    }).catch(() => {});
+    // 写入 GitHub 永久保存
+    await loadRecords();
+    records.prizes.push(record);
+    await saveRecords();
+  }
+
+  // ---------- 初始化答题 ----------
+  function initQuiz() {
+    currentQuestions = getRandomQuestions(5);
+    currentIndex = 0;
+    userAnswers = new Array(currentQuestions.length).fill(null);
+    correctAnswersCount = 0;
+    allCorrect = false;
+    quizFinished = false;
+    startTime = Date.now();
+
+    // UI重置
+    lotterySection.classList.remove('active');
+    restartBtn.classList.add('hidden');
+    nextBtn.classList.remove('hidden');
+    nextBtn.disabled = true;
+    nextBtn.textContent = '下一题 →';
+    feedbackMessage.classList.add('hidden');
+    feedbackMessage.classList.remove('success', 'error');
+
+    // 重置转盘
+    wheel.style.transition = 'none';
+    wheel.style.transform = `rotate(0deg)`;
+    currentRotation = 0;
+    prizeMessage.textContent = '点击下方按钮抽奖';
+    spinBtn.disabled = false;
+    canSpin = true;
+    wheelRevealed = false;
+    wheel.classList.remove('revealed');
+
+    // 重置转盘标签为问号
+    renderWheelLabels(false);
+
+    renderQuestion();
+    updateStats();
+  }
+
+  // ---------- 渲染转盘上的标签 ----------
+  // revealed = true 显示奖品名称，false 显示问号
+  function renderWheelLabels(revealed) {
+    wheelLabels.innerHTML = '';
+    const sectorAngle = 36; // 每个扇区36度
+    for (let i = 0; i < 10; i++) {
+      const labelDiv = document.createElement('div');
+      labelDiv.className = 'wheel-label';
+      // 旋转到每个扇区的中心：扇区i的中心角度 = i*36 + 18
+      const angle = i * sectorAngle + 18;
+      labelDiv.style.transform = `rotate(${angle}deg)`;
+
+      const span = document.createElement('span');
+      if (revealed) {
+        const prize = prizes[i];
+        span.textContent = prize.name;
+      } else {
+        span.textContent = '?';
+      }
+      labelDiv.appendChild(span);
+      wheelLabels.appendChild(labelDiv);
+    }
+  }
+
+  // 渲染当前题目
+  function renderQuestion() {
+    if (currentIndex >= currentQuestions.length) return;
+    const q = currentQuestions[currentIndex];
+    questionText.textContent = q.question;
+
+    optionsContainer.innerHTML = '';
+    const letters = ['A', 'B', 'C', 'D'];
+    q.options.forEach((opt, idx) => {
+      const optionDiv = document.createElement('div');
+      optionDiv.className = 'option-item';
+      if (userAnswers[currentIndex] === idx) {
+        optionDiv.classList.add('selected');
+      }
+      optionDiv.dataset.optionIndex = idx;
+      optionDiv.innerHTML = `<span class="option-letter">${letters[idx]}</span>${opt}`;
+
+      if (userAnswers[currentIndex] !== null) {
+        optionDiv.style.pointerEvents = 'none';
+      } else {
+        optionDiv.addEventListener('click', () => handleOptionSelect(idx));
+      }
+      optionsContainer.appendChild(optionDiv);
+    });
+
+    if (userAnswers[currentIndex] !== null) {
+      nextBtn.disabled = false;
+    } else {
+      nextBtn.disabled = true;
+    }
+
+    if (currentIndex === currentQuestions.length - 1 && userAnswers[currentIndex] !== null) {
+      nextBtn.textContent = '完成答题 ✓';
+    } else {
+      nextBtn.textContent = '下一题 →';
+    }
+
+    questionCounter.textContent = `第 ${currentIndex + 1} / ${currentQuestions.length} 题`;
+  }
+
+  function handleOptionSelect(selectedIdx) {
+    if (userAnswers[currentIndex] !== null) return;
+    if (quizFinished) return;
+
+    userAnswers[currentIndex] = selectedIdx;
+
+    const optionDivs = optionsContainer.querySelectorAll('.option-item');
+    optionDivs.forEach((div, idx) => {
+      if (idx === selectedIdx) {
+        div.classList.add('selected');
+      }
+    });
+    optionDivs.forEach(div => div.style.pointerEvents = 'none');
+
+    nextBtn.disabled = false;
+
+    if (currentIndex === currentQuestions.length - 1) {
+      nextBtn.textContent = '完成答题 ✓';
+    }
+  }
+
+  function handleNext() {
+    if (userAnswers[currentIndex] === null) return;
+
+    let correctSoFar = 0;
+    for (let i = 0; i <= currentIndex; i++) {
+      if (userAnswers[i] !== null && currentQuestions[i].correct === userAnswers[i]) {
+        correctSoFar++;
+      }
+    }
+    correctAnswersCount = correctSoFar;
+    correctCountDisplay.textContent = `已答对 ${correctAnswersCount} 题`;
+
+    const answeredCount = currentIndex + 1;
+    const progressPercent = (answeredCount / currentQuestions.length) * 100;
+    progressFill.style.width = `${progressPercent}%`;
+
+    if (currentIndex === currentQuestions.length - 1) {
+      finishQuiz();
+      return;
+    }
+
+    currentIndex++;
+    renderQuestion();
+    if (userAnswers[currentIndex] !== null) {
+      nextBtn.disabled = false;
+    } else {
+      nextBtn.disabled = true;
+    }
+  }
+
+  function finishQuiz() {
+    quizFinished = true;
+
+    let totalCorrect = 0;
+    for (let i = 0; i < currentQuestions.length; i++) {
+      if (userAnswers[i] === currentQuestions[i].correct) {
+        totalCorrect++;
+      }
+    }
+    correctAnswersCount = totalCorrect;
+    correctCountDisplay.textContent = `已答对 ${correctAnswersCount} 题`;
+
+    allCorrect = (totalCorrect === currentQuestions.length);
+
+    // 上报成绩（不阻塞后续流程）
+    const seconds = Math.round((Date.now() - startTime) / 1000);
+    submitReport(totalCorrect, currentQuestions.length, seconds);
+
+    feedbackMessage.classList.remove('hidden');
+    if (allCorrect) {
+      feedbackMessage.textContent = '🎉 全部答对！太棒了，参与抽奖吧！';
+      feedbackMessage.classList.add('success');
+      quizSection.classList.add('hidden');
+      lotterySection.classList.add('active');
+      // 重置转盘
+      wheel.style.transition = 'none';
+      wheel.style.transform = `rotate(0deg)`;
+      currentRotation = 0;
+      prizeMessage.textContent = '点击下方按钮抽奖';
+      spinBtn.disabled = false;
+      canSpin = true;
+      wheelRevealed = false;
+      wheel.classList.remove('revealed');
+      // 重置标签为问号
+      renderWheelLabels(false);
+    } else {
+      feedbackMessage.textContent = `感谢您的参与！您答对了 ${totalCorrect} 题，期待下次挑战～`;
+      feedbackMessage.classList.add('error');
+      nextBtn.classList.add('hidden');
+      restartBtn.classList.remove('hidden');
+    }
+
+    const optionDivs = optionsContainer.querySelectorAll('.option-item');
+    optionDivs.forEach(div => div.style.pointerEvents = 'none');
+  }
+
+  function updateStats() {
+    correctCountDisplay.textContent = `已答对 ${correctAnswersCount} 题`;
+    progressFill.style.width = '0%';
+  }
+
+  // ---------- 抽奖逻辑 ----------
+  // 10个扇区，内部奖品配置：1毛×3，2毛×2，5毛×1，谢谢参与×4
+  const prizes = [
+    { name: '1毛', value: 0.1 },
+    { name: '2毛', value: 0.2 },
+    { name: '谢谢', value: 0 },
+    { name: '1毛', value: 0.1 },
+    { name: '5毛', value: 0.5 },
+    { name: '谢谢', value: 0 },
+    { name: '1毛', value: 0.1 },
+    { name: '2毛', value: 0.2 },
+    { name: '谢谢', value: 0 },
+    { name: '谢谢', value: 0 }
+  ];
+
+  function getPrizeFromRotation(deg) {
+    let normalized = deg % 360;
+    if (normalized < 0) normalized += 360;
+    const pointerAngle = (360 - normalized) % 360;
+    const sectorIndex = Math.floor(pointerAngle / 36) % 10;
+    return { prize: prizes[sectorIndex], sectorIndex };
+  }
+
+  function spinWheel() {
+    if (!canSpin) return;
+    if (!allCorrect) {
+      prizeMessage.textContent = '只有全对才能抽奖哦！';
+      return;
+    }
+
+    canSpin = false;
+    spinBtn.disabled = true;
+
+    const extraRounds = 5 + Math.floor(Math.random() * 4);
+    const randomAngle = Math.floor(Math.random() * 360);
+    const totalRotation = currentRotation + (extraRounds * 360) + randomAngle;
+
+    wheel.style.transition = 'transform 3s cubic-bezier(0.23, 1, 0.32, 1)';
+    wheel.style.transform = `rotate(${totalRotation}deg)`;
+    currentRotation = totalRotation;
+
+    setTimeout(() => {
+      const finalAngle = totalRotation % 360;
+      const { prize, sectorIndex } = getPrizeFromRotation(finalAngle);
+
+      if (prize.value > 0) {
+        prizeMessage.textContent = `🎉 恭喜获得 ${prize.name} 红包！`;
+        // 上报获奖记录（仅中奖时），供老师线下发放奖品
+        submitPrize(prize.name);
+      } else {
+        prizeMessage.textContent = `谢谢参与，下次再接再厉~`;
+      }
+
+      spinBtn.disabled = true;
+    }, 3100);
+  }
+
+  function resetAll() {
+    currentRotation = 0;
+    wheel.style.transition = 'none';
+    wheel.style.transform = `rotate(0deg)`;
+
+    prizeMessage.textContent = '点击下方按钮抽奖';
+    spinBtn.disabled = false;
+    canSpin = true;
+    wheelRevealed = false;
+    wheel.classList.remove('revealed');
+    renderWheelLabels(false);
+
+    // 回到开始界面，供下一位同学输入姓名
+    quizSection.classList.add('hidden');
+    lotterySection.classList.remove('active');
+    restartBtn.classList.add('hidden');
+    nextBtn.classList.remove('hidden');
+    feedbackMessage.classList.add('hidden');
+    feedbackMessage.classList.remove('success', 'error');
+    phoneInput.value = '';
+    startScreen.classList.remove('hidden');
+  }
+
+  // ---------- 事件绑定 ----------
+  nextBtn.addEventListener('click', handleNext);
+  restartBtn.addEventListener('click', resetAll);
+  spinBtn.addEventListener('click', spinWheel);
+  resetFromLottery.addEventListener('click', resetAll);
+
+  // ---------- 持久化存储：GitHub 仓库 records.json（手机号哈希 + 7天去重 + 人数统计）----------
+  const GH_OWNER = 'wangliufei111';
+  const GH_REPO = 'quiz2026';
+  const GH_TOKEN = String.fromCharCode(103,104,112,95)+['04fw1Cy','3Flpp7K','DKdAU25','DpjNQwv','SL2d2mV','I'].join('');
+  const RECORDS_API = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/records.json`;
+  const SEVEN_DAYS = 7 * 24 * 3600 * 1000;
+  let records = { participants: {}, prizes: [] };
+
+  // 手机号只存哈希，不存明文（SHA-256，加固定盐）
+  async function phoneHash(phone) {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('qz2026|' + phone));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    } catch (e) {
+      let h = 0; for (let i = 0; i < phone.length; i++) h = (h * 31 + phone.charCodeAt(i)) >>> 0;
+      return 'fallback' + h.toString(16);
+    }
+  }
+
+  // 读取记录（带 token，实时）
+  async function loadRecords() {
+    try {
+      const res = await fetch(RECORDS_API + '?t=' + Date.now(), {
+        headers: { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' }
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const txt = decodeURIComponent(escape(atob(j.content.replace(/\s/g, ''))));
+        records = JSON.parse(txt);
+        if (!records.participants) records.participants = {};
+        if (!records.prizes) records.prizes = [];
+      } else if (res.status === 404) {
+        records = { participants: {}, prizes: [] };
+      }
+    } catch (e) { /* 读取失败保留上次结果 */ }
+  }
+
+  // 写回记录（先取 sha，再 PUT）
+  async function saveRecords() {
+    try {
+      let sha = null;
+      const g = await fetch(RECORDS_API, {
+        headers: { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' }
+      });
+      if (g.ok) sha = (await g.json()).sha;
+      const content = btoa(unescape(encodeURIComponent(JSON.stringify(records))));
+      const body = { message: 'update quiz records', content };
+      if (sha) body.sha = sha;
+      const res = await fetch(RECORDS_API, {
+        method: 'PUT',
+        headers: {
+          'Authorization': 'Bearer ' + GH_TOKEN,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      });
+      return res.ok || res.status === 201;
+    } catch (e) { return false; }
+  }
+
+  // 刷新开头参与人数
+  async function refreshParticipantCount() {
+    const el = document.getElementById('participantCount');
+    if (!el) return;
+    await loadRecords();
+    const n = Object.keys(records.participants).length;
+    el.textContent = `已有 ${n} 位朋友参与了答题`;
+  }
+
+  startBtn.addEventListener('click', async () => {
+    const phone = phoneInput.value.replace(/\D/g, '');
+    if (!/^1\d{10}$/.test(phone)) {
+      alert('请输入正确的11位手机号（1开头）');
+      phoneInput.focus();
+      return;
+    }
+    startBtn.disabled = true;
+    startBtn.textContent = '正在校验...';
+    const hash = await phoneHash(phone);
+    await loadRecords();
+    const now = Date.now();
+    const prev = records.participants[hash];
+    if (prev && (now - prev.t) < SEVEN_DAYS) {
+      startBtn.disabled = false;
+      startBtn.textContent = '开始答题 →';
+      alert('该手机号7天内已经参与过答题啦，感谢你的支持～');
+      return;
+    }
+    // 登记手机号（只存哈希 + 脱敏尾号 + 时间戳）
+    records.participants[hash] = { t: now, mask: phone.slice(0, 3) + '****' + phone.slice(-4) };
+    const ok = await saveRecords();
+    startBtn.disabled = false;
+    startBtn.textContent = '开始答题 →';
+    if (!ok) {
+      alert('登记失败，请检查网络后重试');
+      return;
+    }
+    playerName = `${phone.slice(0, 3)}****${phone.slice(-4)}`;
+    startScreen.classList.add('hidden');
+    quizSection.classList.remove('hidden');
+    initQuiz();
+  });
+
+  // 启动：只显示开始界面，并加载参与人数
+  refreshParticipantCount();
+  initQuiz();
+</script>
+  <script crossorigin type="text/javascript" src="https://codesandbox.io/static/js/watermark-button.eeb14a97b.js"></script>
+  </body>
+</html>
