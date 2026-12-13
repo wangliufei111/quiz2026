@@ -159,6 +159,24 @@
       margin-top: 1px;
     }
 
+    .option-text {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    /* 选项上方的小提示 */
+    .change-tip {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1f9b8e;
+      background: #e9f7f5;
+      border-radius: 30px;
+      padding: 7px 14px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
     .option-item.selected .option-letter {
       background: #1f9b8e;
       color: white;
@@ -491,7 +509,7 @@
   <div id="startScreen" class="start-card">
     <div class="emoji-big">🐬</div>
     <h2>长江生态保护 · 知识竞答</h2>
-    <p>共 5 道单选题，全部答对可参与抽奖。<br>请填写11位手机号登记，同一手机号7天内仅可参与一次：</p>
+    <p>共 5 道单选题，全部答对可参与抽奖。<br>选错了没关系，点"下一题"之前随时可以改选。<br>请填写11位手机号登记，同一手机号7天内仅可参与一次：</p>
     <div id="participantCount" class="participant-count">正在加载参与人数...</div>
     <input type="tel" id="phoneInput" class="name-input" placeholder="输入11位手机号" maxlength="11" inputmode="numeric" pattern="[0-9]*">
     <button class="btn" id="startBtn">开始答题 →</button>
@@ -509,6 +527,7 @@
 
     <div class="quiz-card">
       <div class="question-text" id="questionText">加载题目中...</div>
+      <div class="change-tip">选错了没关系，点"下一题"之前可以随时改选</div>
       <div class="options-list" id="optionsContainer"></div>
     </div>
 
@@ -720,6 +739,8 @@
     nextBtn.textContent = '下一题 →';
     feedbackMessage.classList.add('hidden');
     feedbackMessage.classList.remove('success', 'error');
+    const tipReset = document.querySelector('.change-tip');
+    if (tipReset) tipReset.classList.remove('hidden');
 
     // 重置转盘
     wheel.style.transition = 'none';
@@ -783,9 +804,10 @@
         optionDiv.classList.add('selected');
       }
       optionDiv.dataset.optionIndex = idx;
-      optionDiv.innerHTML = `<span class="option-letter">${letters[idx]}</span>${opt}`;
+      optionDiv.innerHTML = `<span class="option-letter">${letters[idx]}</span><span class="option-text">${opt}</span>`;
 
-      if (userAnswers[currentIndex] !== null) {
+      // 只要还没点"下一题/完成答题"，随时可以改选
+      if (quizFinished) {
         optionDiv.style.pointerEvents = 'none';
       } else {
         optionDiv.addEventListener('click', () => handleOptionSelect(idx));
@@ -809,18 +831,16 @@
   }
 
   function handleOptionSelect(selectedIdx) {
-    if (userAnswers[currentIndex] !== null) return;
     if (quizFinished) return;
+    // 允许反复改选：没点"下一题"之前，选项随时可以换
+    if (userAnswers[currentIndex] === selectedIdx) return;
 
     userAnswers[currentIndex] = selectedIdx;
 
     const optionDivs = optionsContainer.querySelectorAll('.option-item');
     optionDivs.forEach((div, idx) => {
-      if (idx === selectedIdx) {
-        div.classList.add('selected');
-      }
+      div.classList.toggle('selected', idx === selectedIdx);
     });
-    optionDivs.forEach(div => div.style.pointerEvents = 'none');
 
     nextBtn.disabled = false;
 
@@ -877,6 +897,12 @@
     const seconds = Math.round((Date.now() - startTime) / 1000);
     submitReport(totalCorrect, currentQuestions.length, seconds);
 
+    // 答题结束后，选项再点就没有意义了
+    const optionDivs = optionsContainer.querySelectorAll('.option-item');
+    optionDivs.forEach(div => { div.style.pointerEvents = 'none'; });
+    const tipEl = document.querySelector('.change-tip');
+    if (tipEl) tipEl.classList.add('hidden');
+
     feedbackMessage.classList.remove('hidden');
     if (allCorrect) {
       feedbackMessage.textContent = '🎉 全部答对！太棒了，参与抽奖吧！';
@@ -900,9 +926,6 @@
       nextBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
     }
-
-    const optionDivs = optionsContainer.querySelectorAll('.option-item');
-    optionDivs.forEach(div => div.style.pointerEvents = 'none');
   }
 
   function updateStats() {
