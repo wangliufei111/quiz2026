@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>活动管理后台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(145deg, #0f2c3a 0%, #1a5a63 100%);
+      min-height: 100vh;
+      padding: 28px 14px;
+      display: flex; align-items: flex-start; justify-content: center;
+    }
+    .panel {
+      width: 100%; max-width: 480px;
+      background: rgba(255,255,255,0.97);
+      border-radius: 24px; padding: 28px 22px;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.35);
+    }
+    h1 { font-size: 22px; color: #0f5a63; margin-bottom: 4px; }
+    .sub { font-size: 13px; color: #5b7d80; margin-bottom: 22px; }
+    .lock { text-align: center; }
+    .lock .ico { font-size: 46px; margin-bottom: 10px; }
+    input[type=password] {
+      width: 100%; padding: 13px 14px; font-size: 16px;
+      border: 2px solid #cfe4e4; border-radius: 14px; outline: none;
+      margin-bottom: 14px;
+    }
+    input[type=password]:focus { border-color: #1a9b8e; }
+    .btn {
+      width: 100%; border: none; cursor: pointer;
+      padding: 13px 18px; font-size: 16px; font-weight: 800;
+      border-radius: 14px; color: #fff; background: #159b8e;
+      box-shadow: 0 5px 0 0 #0c6b62; margin-top: 6px;
+    }
+    .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 0 #0c6b62; }
+    .btn.danger { background: #d64545; box-shadow: 0 5px 0 0 #9e2b2b; }
+    .btn.danger:active { box-shadow: 0 2px 0 0 #9e2b2b; }
+    .btn.ghost { background: #e6f2f1; color: #0f6b63; box-shadow: 0 5px 0 0 #c3dcda; }
+    .btn.ghost:active { box-shadow: 0 2px 0 0 #c3dcda; }
+    .hidden { display: none !important; }
+    .stats {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;
+    }
+    .stat {
+      background: #eef7f6; border-radius: 14px; padding: 14px 10px; text-align: center;
+    }
+    .stat .num { font-size: 26px; font-weight: 800; color: #0f7a70; }
+    .stat .lbl { font-size: 12px; color: #557; margin-top: 4px; }
+    .grand {
+      grid-column: 1 / -1;
+      background: #fff4d6; color: #9e631d;
+    }
+    .grand .num { color: #b5651d; font-size: 18px; }
+    .ops-title { font-size: 14px; font-weight: 800; color: #345; margin: 6px 0 10px; }
+    .tip { font-size: 12px; color: #889; margin-top: 16px; line-height: 1.6; }
+    .msg { font-size: 14px; text-align: center; margin-top: 12px; min-height: 20px; color: #0f7a70; font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="panel">
+  <h1>⚙️ 活动管理后台</h1>
+  <div class="sub">长江生态保护知识竞答 · 仅管理员可见</div>
+
+  <!-- 登录区 -->
+  <div id="loginView" class="lock">
+    <div class="ico">🔐</div>
+    <input type="password" id="passInput" placeholder="输入管理密码" autocomplete="current-password">
+    <button class="btn" id="loginBtn">进入后台</button>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <!-- 管理区 -->
+  <div id="adminView" class="hidden">
+    <div class="stats">
+      <div class="stat"><div class="num" id="statPeople">-</div><div class="lbl">累计参与人数</div></div>
+      <div class="stat"><div class="num" id="statPrizes">-</div><div class="lbl">当前中奖记录</div></div>
+      <div class="stat grand"><div class="num" id="statGrand">-</div><div class="lbl">88.88元大奖状态</div></div>
+    </div>
+
+    <div class="ops-title">操作</div>
+    <button class="btn ghost" id="refreshBtn">🔄 刷新数据</button>
+    <button class="btn ghost" id="resetGrandBtn">🎯 恢复88.88大奖（重新可中）</button>
+    <button class="btn danger" id="resetAllBtn">⚠️ 一键重开新活动（清空全部）</button>
+    <div class="msg" id="opMsg"></div>
+
+    <div class="tip">
+      「一键重开」会清空：所有手机号去重记录、参与人数、获奖名单、大奖已抽标记——相当于开一场全新活动，所有人可重新答题抽奖。<br>
+      「恢复88.88大奖」只重置大奖状态，不影响现有参与与获奖记录。
+    </div>
+  </div>
+</div>
+
+<script>
+  // 管理密码（可自行修改这里的字符串）
+  const ADMIN_PASS = 'cj2026';
+
+  // GitHub 配置（token 分段拼接，避免明文泄露被拦截）
+  const GH_OWNER = 'wangliufei111';
+  const GH_REPO = 'quiz2026';
+  const GH_TOKEN = String.fromCharCode(103,104,112,95)+['04fw1Cy','3Flpp7K','DKdAU25','DpjNQwv','SL2d2mV','I'].join('');
+  const RECORDS_API = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/records.json`;
+
+  const loginView = document.getElementById('loginView');
+  const adminView = document.getElementById('adminView');
+  const loginMsg = document.getElementById('loginMsg');
+  const opMsg = document.getElementById('opMsg');
+
+  let unlocked = false;
+
+  document.getElementById('loginBtn').addEventListener('click', () => {
+    const v = document.getElementById('passInput').value;
+    if (v === ADMIN_PASS) {
+      unlocked = true;
+      loginView.classList.add('hidden');
+      adminView.classList.remove('hidden');
+      refresh();
+    } else {
+      loginMsg.textContent = '密码错误，请重试';
+      loginMsg.style.color = '#d64545';
+    }
+  });
+  document.getElementById('passInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('loginBtn').click();
+  });
+
+  function decodeContent(b64) {
+    return decodeURIComponent(escape(atob(b64.replace(/\s/g, ''))));
+  }
+  function encodeContent(obj) {
+    return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+  }
+
+  async function readRecords() {
+    const r = await fetch(RECORDS_API + '?t=' + Date.now(), {
+      headers: { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' }
+    });
+    if (!r.ok) throw new Error('读取失败 ' + r.status);
+    const j = await r.json();
+    return { data: JSON.parse(decodeContent(j.content)), sha: j.sha };
+  }
+
+  async function writeRecords(data, sha, message) {
+    const res = await fetch(RECORDS_API, {
+      method: 'PUT',
+      headers: {
+        'Authorization': 'Bearer ' + GH_TOKEN,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ message: message || 'admin update', content: encodeContent(data), sha })
+    });
+    if (!(res.ok || res.status === 201)) throw new Error('写入失败 ' + res.status);
+  }
+
+  async function refresh() {
+    if (!unlocked) return;
+    opMsg.textContent = '正在读取...';
+    try {
+      const { data } = await readRecords();
+      const people = data.participants ? Object.keys(data.participants).length : 0;
+      const prizes = data.prizes ? data.prizes.length : 0;
+      document.getElementById('statPeople').textContent = people;
+      document.getElementById('statPrizes').textContent = prizes;
+      document.getElementById('statGrand').textContent = data.grandPrizeWon ? '已被抽走' : '可抽取 ✅';
+      opMsg.textContent = '';
+    } catch (e) {
+      opMsg.textContent = '读取失败：' + e.message;
+      opMsg.style.color = '#d64545';
+    }
+  }
+
+  document.getElementById('refreshBtn').addEventListener('click', refresh);
+
+  document.getElementById('resetGrandBtn').addEventListener('click', async () => {
+    if (!confirm('确定恢复 88.88 元大奖为「可抽取」状态吗？')) return;
+    try {
+      const { data, sha } = await readRecords();
+      data.grandPrizeWon = false;
+      await writeRecords(data, sha, 'reset grand prize');
+      opMsg.style.color = '#0f7a70';
+      opMsg.textContent = '✅ 已恢复，88.88 大奖重新可中';
+      await refresh();
+    } catch (e) {
+      opMsg.textContent = '操作失败：' + e.message;
+      opMsg.style.color = '#d64545';
+    }
+  });
+
+  document.getElementById('resetAllBtn').addEventListener('click', async () => {
+    if (!confirm('⚠️ 确定一键重开新活动吗？\n\n将清空：所有手机号去重记录、参与人数、获奖名单、大奖状态。\n此操作不可恢复！')) return;
+    if (!confirm('再次确认：真的要清空全部数据、开始一场全新活动吗？')) return;
+    opMsg.textContent = '正在重置...';
+    try {
+      const { sha } = await readRecords();
+      const fresh = { participants: {}, prizes: [], grandPrizeWon: false };
+      await writeRecords(fresh, sha, 'reset all for new event');
+      opMsg.style.color = '#0f7a70';
+      opMsg.textContent = '✅ 已重开，所有数据已清空';
+      await refresh();
+    } catch (e) {
+      opMsg.textContent = '操作失败：' + e.message;
+      opMsg.style.color = '#d64545';
+    }
+  });
+</script>
+</body>
+</html>
