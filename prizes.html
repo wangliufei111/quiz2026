@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <script  type="text/javascript" src="https://codesandbox.io/public/sse-hooks/sse-hooks.e15ace8ccace5398a721ffec81f121de.js"></script>
-    <script  type="text/javascript" src="https://codesandbox.io/static/js/banner.d9cb10a38.js"></script>
-
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>获奖名单</title>
@@ -42,12 +42,39 @@
       border: none; background: #fff3d6; color: #9e631d; font-weight: 700;
       font-size: 14px; padding: 10px 20px; border-radius: 40px; cursor: pointer;
     }
+
+    /* 88.88 大奖公告区 */
+    .grand-box {
+      border-radius: 18px; padding: 16px 14px; margin-bottom: 16px; text-align: center;
+    }
+    .grand-box.won {
+      background: linear-gradient(135deg, #ffe9a8 0%, #ffcf5c 100%);
+      border: 2px solid #e0a52a;
+      box-shadow: 0 6px 18px rgba(224,165,42,0.35);
+      animation: grandPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes grandPulse {
+      0%, 100% { box-shadow: 0 6px 18px rgba(224,165,42,0.35); }
+      50% { box-shadow: 0 6px 28px rgba(224,165,42,0.75); }
+    }
+    .grand-box.pending {
+      background: #f5f0e2; border: 2px dashed #d8c49a;
+    }
+    .grand-label { font-size: 13px; font-weight: 800; color: #8a5a12; letter-spacing: 1px; }
+    .grand-name { font-size: 26px; font-weight: 900; color: #a33b06; margin: 6px 0 2px; letter-spacing: 1px; }
+    .grand-sub { font-size: 13px; color: #8a6d3b; margin-top: 4px; }
+    .grand-box.pending .grand-name { font-size: 19px; color: #b09a72; }
   </style>
 </head>
 <body>
 <div class="panel">
   <h1>🏆 获奖名单</h1>
   <div class="sub">每 5 秒自动刷新 · 答题全对且抽奖中奖的记录，供线下发放奖品核对</div>
+  <div id="grandBox" class="grand-box pending">
+    <div class="grand-label">🏆 全场唯一大奖</div>
+    <div class="grand-name">88.88 元 待揭晓</div>
+    <div class="grand-sub">等奖池揭晓，看看谁是幸运儿</div>
+  </div>
   <div class="count-line" id="countLine">目前共 0 人获奖</div>
   <div id="tableArea">
     <div class="empty">暂无获奖记录，等第一位幸运儿诞生吧～</div>
@@ -74,7 +101,8 @@
       const txt = decodeURIComponent(escape(atob(j.content.replace(/\s/g, ''))));
       const data = JSON.parse(txt);
       const winners = Array.isArray(data.prizes) ? data.prizes : [];
-      render(winners);
+      // 大奖是否已被抽走由服务端锁定字段决定，前端只用它做交叉校验
+      render(winners, !!data.grandPrizeWon);
     } catch (e) { console.error(e); }
   }
 
@@ -98,23 +126,50 @@
         },
         body: JSON.stringify({ message: 'clear prize list', content, sha: j.sha })
       });
-      render([]);
+      render([], data.grandPrizeWon);
     } catch (e) { alert('清空失败：' + e.message); }
   }
 
-  function render(winners) {
-    document.getElementById('countLine').textContent = `目前共 ${winners.length} 人获奖`;
+  function render(winners, serverGrandWon) {
+    // 过滤掉"谢谢参与"记录，只展示真正中奖的人
+    const prizes = winners.filter(w => w && w.prize && w.prize !== '谢谢参与');
 
-    if (winners.length === 0) {
+    // 88.88 大奖公告：优先以获奖记录为依据，服务端锁定字段只做提示
+    const grand = prizes.find(w => w.prize === '88.88元');
+    const grandBox = document.getElementById('grandBox');
+    if (grand) {
+      grandBox.className = 'grand-box won';
+      grandBox.innerHTML =
+        '<div class="grand-label">🏆 全场唯一大奖 88.88 元 得主</div>' +
+        `<div class="grand-name">${escapeHtml(grand.name)}</div>` +
+        `<div class="grand-sub">${escapeHtml(grand.time || '')} 抽出 · 仅此一位</div>`;
+    } else if (serverGrandWon) {
+      grandBox.className = 'grand-box pending';
+      grandBox.innerHTML =
+        '<div class="grand-label">🏆 全场唯一大奖</div>' +
+        '<div class="grand-name">88.88 元 已被抽走</div>' +
+        '<div class="grand-sub">获奖记录已归档，名单整理中</div>';
+    } else {
+      grandBox.className = 'grand-box pending';
+      grandBox.innerHTML =
+        '<div class="grand-label">🏆 全场唯一大奖</div>' +
+        '<div class="grand-name">88.88 元 待揭晓</div>' +
+        '<div class="grand-sub">还没有人抽到，快来做第一个</div>';
+    }
+
+    document.getElementById('countLine').textContent = `目前共 ${prizes.length} 人获奖`;
+
+    if (prizes.length === 0) {
       document.getElementById('tableArea').innerHTML =
         '<div class="empty">暂无获奖记录，等第一位幸运儿诞生吧～</div>';
       return;
     }
-    const sorted = [...winners].sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+    const sorted = [...prizes].sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
     let html = '<table><tr><th>姓名</th><th>获得的奖品</th></tr>';
     sorted.forEach(w => {
-      html += `<tr><td>${escapeHtml(w.name)}</td>` +
-        `<td><span class="prize-tag">${escapeHtml(w.prize)} 红包</span></td></tr>`;
+      const isGrand = w.prize === '88.88元';
+      html += `<tr${isGrand ? ' style="background:#fff6d8"' : ''}><td>${escapeHtml(w.name)}</td>` +
+        `<td><span class="prize-tag"${isGrand ? ' style="background:#ffcf5c;color:#8a4a06;font-weight:900"' : ''}>${escapeHtml(w.prize)} 红包</span></td></tr>`;
     });
     html += '</table>';
     document.getElementById('tableArea').innerHTML = html;
@@ -128,6 +183,5 @@
   loadPrizes();
   setInterval(loadPrizes, 5000);
 </script>
-  <script crossorigin type="text/javascript" src="https://codesandbox.io/static/js/watermark-button.eeb14a97b.js"></script>
-  </body>
+</body>
 </html>
