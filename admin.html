@@ -108,8 +108,8 @@
       <ul id="ledgerList"></ul>
     </div>
 
-    <div class="ops-title">参与者手机号（全部）</div>
-    <button class="btn ghost" id="copyPhonesBtn">📱 复制全部参与手机号</button>
+    <div class="ops-title">中奖者手机号（发红包用）</div>
+    <button class="btn ghost" id="copyPhonesBtn">📱 复制中奖者手机号</button>
     <div class="ledger" id="phoneWrap">
       <div class="ledger-sum" id="phoneSum">—</div>
       <ul id="phoneList"></ul>
@@ -266,34 +266,44 @@
     });
   }
 
+  // 中奖者手机号（只列真正抽中红包的，谢谢参与不算）
+  function winnerPhones(data) {
+    const list = sortedPrizes(data);   // 已剔除谢谢参与、按时间倒序
+    const map = new Map();             // 手机号去重，保留最早/最新奖项
+    list.forEach(p => {
+      const phone = (p.phone && p.phone.length === 11) ? p.phone : '';
+      const key = phone || (p.name || '');
+      if (!key) return;
+      if (map.has(key)) return;        // 同一人多次中奖只列一次
+      map.set(key, { phone: phone || p.name || '-', prize: p.prize, t: p.ts || 0, time: p.time || '' });
+    });
+    return [...map.values()];
+  }
+
   function renderPhoneList(data) {
-    const parts = (data && data.participants) ? Object.entries(data.participants) : [];
-    const phoneEntries = parts
-      .filter(([k]) => /^\d{11}$/.test(k))
-      .map(([k, v]) => ({ phone: k, t: v.t || 0, legacy: !!v.legacy }))
-      .sort((a, b) => b.t - a.t);
-    const legacyCount = parts.length - phoneEntries.length;
+    const winners = winnerPhones(data);
+    const totalPeople = (data && data.participants) ? Object.keys(data.participants).length : 0;
 
     const sumEl = document.getElementById('phoneSum');
     const ul = document.getElementById('phoneList');
     ul.innerHTML = '';
 
-    sumEl.innerHTML = `已登记 ${parts.length} 人 · 可复制明文手机号 <b>${phoneEntries.length}</b> 个` +
-      (legacyCount > 0 ? `（另有 ${legacyCount} 条早期哈希记录无法还原号码）` : '');
+    sumEl.innerHTML = `参与 ${totalPeople} 人 · 抽中红包 <b>${winners.length}</b> 人` +
+      (winners.length ? '（可直接复制去支付宝转账）' : '');
 
-    if (!phoneEntries.length) {
+    if (!winners.length) {
       const li = document.createElement('li');
       li.className = 'empty';
-      li.textContent = '还没有明文手机号记录';
+      li.textContent = '还没有人中奖';
       ul.appendChild(li);
       return;
     }
-    phoneEntries.forEach(e => {
+    winners.forEach(e => {
       const li = document.createElement('li');
       const left = document.createElement('div');
-      left.textContent = e.phone;
+      left.innerHTML = `${e.phone} <span class="t">${e.time || ''}</span>`;
       const right = document.createElement('div');
-      right.innerHTML = `<span class="t">${e.t ? new Date(e.t).toLocaleString('zh-CN', { hour12: false }) : ''}</span>`;
+      right.innerHTML = `<span class="${e.prize === '88.88元' ? 'big' : ''}">${e.prize}</span>`;
       li.appendChild(left);
       li.appendChild(right);
       ul.appendChild(li);
@@ -301,17 +311,16 @@
   }
 
   function allPhonesText(data) {
-    const keys = Object.keys((data && data.participants) || {}).filter(k => /^\d{11}$/.test(k));
-    return keys.join('\n');
+    return winnerPhones(data).map(e => e.phone).filter(p => /^\d{11}$/.test(p)).join('\n');
   }
 
   document.getElementById('copyPhonesBtn').addEventListener('click', async () => {
     const text = allPhonesText(lastData);
-    if (!text) { opMsg.textContent = '没有可复制的手机号'; return; }
+    if (!text) { opMsg.textContent = '还没有人中奖，无手机号可复制'; return; }
     try {
       await navigator.clipboard.writeText(text);
       opMsg.style.color = '#0f7a70';
-      opMsg.textContent = '✅ 已复制全部手机号（一行一个）';
+      opMsg.textContent = '✅ 已复制中奖者手机号（一行一个）';
     } catch (e) {
       const ta = document.createElement('textarea');
       ta.value = text;
