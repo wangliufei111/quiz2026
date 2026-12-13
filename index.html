@@ -937,13 +937,14 @@
   ];
 
   // 后台概率权重（普通奖项，总权重100，不含88.88）。
-  // 88.88 元由"保底投放机制"控制（见 decideGrandPrize），保证 500 人中必有人抽到，且只出一次。
+  // 谢谢参与 65%：约 3 个人里有 1 个中奖，体验不冷场；500 人全抽时中奖约 190 人，支出最大约 670 元，1000 元预算内。
+  // 88.88 元由"保底投放机制"控制（见 mustGrandPrize / grandWeightNow），保证必出且只出一次。
   const PRIZE_WEIGHTS = [
-    { label: '谢谢参与', weight: 78,   value: 0 },
-    { label: '0.88元',   weight: 9,    value: 0.88 },
-    { label: '1.88元',   weight: 7,    value: 1.88 },
-    { label: '2.88元',   weight: 4,    value: 2.88 },
-    { label: '8.88元',   weight: 1.8,  value: 8.88 },
+    { label: '谢谢参与', weight: 65,   value: 0 },
+    { label: '0.88元',   weight: 18,   value: 0.88 },
+    { label: '1.88元',   weight: 12,   value: 1.88 },
+    { label: '2.88元',   weight: 7,    value: 2.88 },
+    { label: '8.88元',   weight: 4,    value: 8.88 },
     { label: '88.88元',  weight: 0.2,  value: 88.88 }
   ];
 
