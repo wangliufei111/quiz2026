@@ -101,11 +101,18 @@
     </div>
 
     <div class="ops-title">发奖用</div>
-    <button class="btn ghost" id="copyBtn">📋 复制中奖名单（直接粘到微信/表格）</button>
+    <button class="btn ghost" id="copyBtn">📋 复制中奖名单（含手机号，直接粘微信）</button>
     <button class="btn ghost" id="csvBtn">⬇️ 导出中奖名单 CSV</button>
     <div class="ledger" id="ledgerWrap">
       <div class="ledger-sum" id="ledgerSum">—</div>
       <ul id="ledgerList"></ul>
+    </div>
+
+    <div class="ops-title">参与者手机号（全部）</div>
+    <button class="btn ghost" id="copyPhonesBtn">📱 复制全部参与手机号</button>
+    <div class="ledger" id="phoneWrap">
+      <div class="ledger-sum" id="phoneSum">—</div>
+      <ul id="phoneList"></ul>
     </div>
 
     <div class="ops-title">操作</div>
@@ -199,6 +206,7 @@
         ? '已被抽走'
         : `未出 · 已抽 ${spins}/500`;
       renderLedger(data);
+      renderPhoneList(data);
       opMsg.textContent = '';
     } catch (e) {
       opMsg.textContent = '读取失败：' + e.message;
@@ -248,7 +256,8 @@
     list.forEach(p => {
       const li = document.createElement('li');
       const left = document.createElement('div');
-      left.innerHTML = `${p.name || '-'} <span class="t">${p.time || ''}</span>`;
+      const phoneTxt = p.phone && p.phone.length === 11 ? p.phone : (p.name || '-');
+      left.innerHTML = `${phoneTxt} <span class="t">${p.time || ''}</span>`;
       const right = document.createElement('div');
       right.innerHTML = `<span class="${p.prize === '88.88元' ? 'big' : ''}">${p.prize}</span>`;
       li.appendChild(left);
@@ -257,6 +266,63 @@
     });
   }
 
+  function renderPhoneList(data) {
+    const parts = (data && data.participants) ? Object.entries(data.participants) : [];
+    const phoneEntries = parts
+      .filter(([k]) => /^\d{11}$/.test(k))
+      .map(([k, v]) => ({ phone: k, t: v.t || 0, legacy: !!v.legacy }))
+      .sort((a, b) => b.t - a.t);
+    const legacyCount = parts.length - phoneEntries.length;
+
+    const sumEl = document.getElementById('phoneSum');
+    const ul = document.getElementById('phoneList');
+    ul.innerHTML = '';
+
+    sumEl.innerHTML = `已登记 ${parts.length} 人 · 可复制明文手机号 <b>${phoneEntries.length}</b> 个` +
+      (legacyCount > 0 ? `（另有 ${legacyCount} 条早期哈希记录无法还原号码）` : '');
+
+    if (!phoneEntries.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = '还没有明文手机号记录';
+      ul.appendChild(li);
+      return;
+    }
+    phoneEntries.forEach(e => {
+      const li = document.createElement('li');
+      const left = document.createElement('div');
+      left.textContent = e.phone;
+      const right = document.createElement('div');
+      right.innerHTML = `<span class="t">${e.t ? new Date(e.t).toLocaleString('zh-CN', { hour12: false }) : ''}</span>`;
+      li.appendChild(left);
+      li.appendChild(right);
+      ul.appendChild(li);
+    });
+  }
+
+  function allPhonesText(data) {
+    const keys = Object.keys((data && data.participants) || {}).filter(k => /^\d{11}$/.test(k));
+    return keys.join('\n');
+  }
+
+  document.getElementById('copyPhonesBtn').addEventListener('click', async () => {
+    const text = allPhonesText(lastData);
+    if (!text) { opMsg.textContent = '没有可复制的手机号'; return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      opMsg.style.color = '#0f7a70';
+      opMsg.textContent = '✅ 已复制全部手机号（一行一个）';
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); opMsg.textContent = '✅ 已复制'; }
+      catch (e2) { opMsg.textContent = '复制失败，请手动长按选择'; }
+      document.body.removeChild(ta);
+    }
+  });
+
   function buildTableText(data) {
     const list = sortedPrizes(data);
     if (!list.length) return '暂无中奖记录';
@@ -264,7 +330,8 @@
     list.forEach(p => { total += VALUE_MAP[p.prize] || 0; });
     const lines = ['知识竞答中奖名单（共 ' + list.length + ' 人次，合计 ' + total.toFixed(2) + ' 元）', ''];
     list.forEach((p, i) => {
-      lines.push(`${i + 1}. ${p.name || '-'}  ${p.prize}  ${p.time || ''}`);
+      const phoneTxt = p.phone && p.phone.length === 11 ? p.phone : (p.name || '-');
+      lines.push(`${i + 1}. ${phoneTxt}  ${p.prize}  ${p.time || ''}`);
     });
     return lines.join('\n');
   }
@@ -291,9 +358,10 @@
   document.getElementById('csvBtn').addEventListener('click', () => {
     const list = sortedPrizes(lastData);
     if (!list.length) { opMsg.textContent = '暂无中奖记录可导出'; return; }
-    const rows = [['姓名/手机号', '奖品', '金额', '中奖时间', '已发放']];
+    const rows = [['手机号', '奖品', '金额', '中奖时间', '已发放']];
     list.forEach(p => rows.push([
-      p.name || '', p.prize, (VALUE_MAP[p.prize] || 0).toFixed(2), p.time || '', ''
+      (p.phone && p.phone.length === 11) ? p.phone : (p.name || ''),
+      p.prize, (VALUE_MAP[p.prize] || 0).toFixed(2), p.time || '', ''
     ]));
     const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
