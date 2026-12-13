@@ -703,9 +703,8 @@
     updateStats();
   }
 
-  // ---------- 渲染转盘上的标签 ----------
-  // revealed = true 显示奖品名称，false 显示问号
-  function renderWheelLabels(revealed) {
+  // ---------- 渲染转盘上的标签（奖项公开展示） ----------
+  function renderWheelLabels() {
     wheelLabels.innerHTML = '';
     const sectorAngle = 36; // 每个扇区36度
     for (let i = 0; i < 10; i++) {
@@ -716,12 +715,7 @@
       labelDiv.style.transform = `rotate(${angle}deg)`;
 
       const span = document.createElement('span');
-      if (revealed) {
-        const prize = prizes[i];
-        span.textContent = prize.name;
-      } else {
-        span.textContent = '?';
-      }
+      span.textContent = PRIZE_LABELS[i]; // 奖项始终公开显示
       labelDiv.appendChild(span);
       wheelLabels.appendChild(labelDiv);
     }
@@ -854,7 +848,7 @@
       // 重置标签为问号
       renderWheelLabels(false);
     } else {
-      feedbackMessage.textContent = `感谢您的参与！您答对了 ${totalCorrect} 题，期待下次挑战～`;
+      feedbackMessage.textContent = `谢谢参与！您答对了 ${totalCorrect} 题，期待下次挑战～`;
       feedbackMessage.classList.add('error');
       nextBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
@@ -869,27 +863,40 @@
     progressFill.style.width = '0%';
   }
 
-  // ---------- 抽奖逻辑 ----------
-  // 10个扇区，内部奖品配置：1毛×3，2毛×2，5毛×1，谢谢参与×4
-  const prizes = [
-    { name: '1毛', value: 0.1 },
-    { name: '2毛', value: 0.2 },
-    { name: '谢谢', value: 0 },
-    { name: '1毛', value: 0.1 },
-    { name: '5毛', value: 0.5 },
-    { name: '谢谢', value: 0 },
-    { name: '1毛', value: 0.1 },
-    { name: '2毛', value: 0.2 },
-    { name: '谢谢', value: 0 },
-    { name: '谢谢', value: 0 }
+  // ---------- 抽奖逻辑（奖项公开 + 后台加权概率） ----------
+  // 10个扇区，顺时针顺序：0.88×2 / 1.88×2 / 2.88×2 / 8.88×1 / 88.88×1 / 谢谢参与×2
+  const PRIZE_LABELS = [
+    '0.88元', '1.88元', '谢谢参与', '2.88元', '8.88元',
+    '0.88元', '1.88元', '谢谢参与', '88.88元', '2.88元'
   ];
 
-  function getPrizeFromRotation(deg) {
-    let normalized = deg % 360;
-    if (normalized < 0) normalized += 360;
-    const pointerAngle = (360 - normalized) % 360;
-    const sectorIndex = Math.floor(pointerAngle / 36) % 10;
-    return { prize: prizes[sectorIndex], sectorIndex };
+  // 后台概率权重（总权重100）。谢谢参与权重最高，大奖概率极低。
+  // 88.88元 全局仅可中一次，中过后自动降级为谢谢参与（但格子始终保留吸引人）
+  const PRIZE_WEIGHTS = [
+    { label: '谢谢参与', weight: 62, value: 0 },
+    { label: '0.88元',   weight: 10, value: 0.88 },
+    { label: '1.88元',   weight: 9,  value: 1.88 },
+    { label: '2.88元',   weight: 8,  value: 2.88 },
+    { label: '8.88元',   weight: 7,  value: 8.88 },
+    { label: '88.88元',  weight: 4,  value: 88.88 }
+  ];
+
+  // 按权重随机抽取一个结果标签
+  function pickWeightedLabel() {
+    const total = PRIZE_WEIGHTS.reduce((s, p) => s + p.weight, 0);
+    let r = Math.random() * total;
+    for (const p of PRIZE_WEIGHTS) {
+      r -= p.weight;
+      if (r < 0) return p.label;
+    }
+    return PRIZE_WEIGHTS[0].label;
+  }
+
+  // 根据结果标签，找到其对应的一个扇区序号（同奖项多个格子随机选一个）
+  function pickSectorForLabel(label) {
+    const idxs = [];
+    PRIZE_LABELS.forEach((l, i) => { if (l === label) idxs.push(i); });
+    return idxs[Math.floor(Math.random() * idxs.length)];
   }
 
   function spinWheel() {
@@ -902,26 +909,40 @@
     canSpin = false;
     spinBtn.disabled = true;
 
+    // 后台先决定结果（不受转盘视觉随机影响）
+    let resultLabel = pickWeightedLabel();
+    // 88.88 全局只能中一次：已中过则降级为谢谢参与
+    if (resultLabel === '88.88元' && records.grandPrizeWon) {
+      resultLabel = '谢谢参与';
+    }
+
+    // 让指针停在结果对应的扇区中心：扇区i中心=i*36+18度，指针在正上方(0度)
+    const sectorIndex = pickSectorForLabel(resultLabel);
+    const sectorCenter = sectorIndex * 36 + 18;
+    const targetMod = ((360 - sectorCenter) % 360 + 360) % 360; // 转盘需旋转到的角度(模360)
     const extraRounds = 5 + Math.floor(Math.random() * 4);
-    const randomAngle = Math.floor(Math.random() * 360);
-    const totalRotation = currentRotation + (extraRounds * 360) + randomAngle;
+    const extraTurn = (targetMod - (currentRotation % 360) + 360) % 360;
+    const totalRotation = currentRotation + extraRounds * 360 + extraTurn;
 
     wheel.style.transition = 'transform 3s cubic-bezier(0.23, 1, 0.32, 1)';
     wheel.style.transform = `rotate(${totalRotation}deg)`;
     currentRotation = totalRotation;
 
-    setTimeout(() => {
-      const finalAngle = totalRotation % 360;
-      const { prize, sectorIndex } = getPrizeFromRotation(finalAngle);
-
-      if (prize.value > 0) {
-        prizeMessage.textContent = `🎉 恭喜获得 ${prize.name} 红包！`;
-        // 上报获奖记录（仅中奖时），供老师线下发放奖品
-        submitPrize(prize.name);
+    setTimeout(async () => {
+      const prizeCfg = PRIZE_WEIGHTS.find(p => p.label === resultLabel);
+      if (prizeCfg && prizeCfg.value > 0) {
+        prizeMessage.textContent = `🎉 恭喜获得 ${resultLabel} 红包！`;
+        // 上报获奖记录（仅中奖时），供线下发放奖品
+        await submitPrize(resultLabel);
+        // 88.88 中奖后标记，后续自动降级；格子仍在转盘上
+        if (resultLabel === '88.88元') {
+          await loadRecords();
+          records.grandPrizeWon = true;
+          await saveRecords();
+        }
       } else {
         prizeMessage.textContent = `谢谢参与，下次再接再厉~`;
       }
-
       spinBtn.disabled = true;
     }, 3100);
   }
@@ -961,7 +982,7 @@
   const GH_TOKEN = String.fromCharCode(103,104,112,95)+['04fw1Cy','3Flpp7K','DKdAU25','DpjNQwv','SL2d2mV','I'].join('');
   const RECORDS_API = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/records.json`;
   const SEVEN_DAYS = 7 * 24 * 3600 * 1000;
-  let records = { participants: {}, prizes: [] };
+  let records = { participants: {}, prizes: [], grandPrizeWon: false };
 
   // 手机号只存哈希，不存明文（SHA-256，加固定盐）
   async function phoneHash(phone) {
@@ -986,8 +1007,9 @@
         records = JSON.parse(txt);
         if (!records.participants) records.participants = {};
         if (!records.prizes) records.prizes = [];
+        if (typeof records.grandPrizeWon !== 'boolean') records.grandPrizeWon = false;
       } else if (res.status === 404) {
-        records = { participants: {}, prizes: [] };
+        records = { participants: {}, prizes: [], grandPrizeWon: false };
       }
     } catch (e) { /* 读取失败保留上次结果 */ }
   }
