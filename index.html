@@ -321,18 +321,25 @@
       letter-spacing: 0.2px;
       text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 5px rgba(0,0,0,0.55);
       -webkit-text-stroke: 0.8px rgba(120,20,20,0.55);
-      transform: translateX(-50%);
       line-height: 1.15;
       white-space: normal;
       transition: transform 0.2s, background 0.2s;
     }
 
-    .wheel-label span.small { font-size: 13px; line-height: 1.05; }
-
-    /* 下半圈文字翻转180°保持正向，锚点设在自身中心避免位置偏移 */
-    .wheel-label span.flipped {
-      transform-origin: center center;
+    /* 静态标签：整体层不旋转，每格用一个满高包裹做极坐标定位，文字再反向转回正向 */
+    .wheel-label.static {
+      top: 0;
+      height: 100%;
+      padding-top: 0;
+      align-items: flex-start;
+      transform: rotate(var(--a));
     }
+    .wheel-label.static > span {
+      margin-top: 16%;
+      transform: rotate(calc(-1 * var(--a)));
+    }
+
+    .wheel-label span.small { font-size: 13px; line-height: 1.05; }
 
     /* 中奖扇区停止高亮闪烁 */
     .wheel-label span.hit {
@@ -340,18 +347,12 @@
       border-radius: 10px;
     }
 
-    @keyframes hitFlash {
-      0%, 100% { transform: translateX(-50%) scale(1); background: rgba(255,255,255,0); }
-      50% { transform: translateX(-50%) scale(1.3); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
-    }
+    /* 高亮不改变外层位置的旋转，避免文字跑偏 */
+    .wheel-label span.hit { color: #fff; }
 
-    /* 翻转格的高亮动画保留 180° 翻转 */
-    .wheel-label span.flipped.hit {
-      animation: hitFlashFlip 0.55s ease-in-out 4;
-    }
-    @keyframes hitFlashFlip {
-      0%, 100% { transform: translateX(-50%) rotate(180deg) scale(1); background: rgba(255,255,255,0); }
-      50% { transform: translateX(-50%) rotate(180deg) scale(1.3); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
+    @keyframes hitFlash {
+      0%, 100% { transform: rotate(calc(-1 * var(--a))) scale(1); background: rgba(255,255,255,0); }
+      50% { transform: rotate(calc(-1 * var(--a))) scale(1.3); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
     }
 
     .wheel-pointer {
@@ -756,14 +757,17 @@
   }
 
   // ---------- 渲染转盘上的标签（奖项公开展示） ----------
+  // 所有文字不随转盘旋转，统一正向朝上，用极坐标手动定位到各自扇区中心。
+  // 这样转动后永远不会出现"倒字"。
   function renderWheelLabels() {
     wheelLabels.innerHTML = '';
     const sectorAngle = 36; // 每个扇区36度
     for (let i = 0; i < 10; i++) {
       const labelDiv = document.createElement('div');
-      labelDiv.className = 'wheel-label';
-      const angle = i * sectorAngle + 18; // 扇区i中心角度
-      labelDiv.style.transform = `rotate(${angle}deg)`;
+      labelDiv.className = 'wheel-label static';
+      // 扇区i中心角度（从12点顺时针），换算成 CSS 顺时针角度
+      const angle = i * sectorAngle + 18;
+      labelDiv.style.setProperty('--a', angle + 'deg');
 
       const span = document.createElement('span');
       const label = PRIZE_LABELS[i];
@@ -774,11 +778,6 @@
       } else {
         span.textContent = label;
         if (label.length >= 4) span.classList.add('small');
-      }
-      // 下半圈(90°~270°)整格额外翻转180°，使文字正向可读
-      if (angle > 90 && angle < 270) {
-        span.style.transform = 'translateX(-50%) rotate(180deg)';
-        span.classList.add('flipped');
       }
       labelDiv.appendChild(span);
       wheelLabels.appendChild(labelDiv);
