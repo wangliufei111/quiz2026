@@ -43,12 +43,9 @@
       font-size: 14px; padding: 10px 20px; border-radius: 40px; cursor: pointer;
     }
 
-    /* 88.88 大奖单独一行，样式与普通记录一致，仅略作区分 */
-    .grand-row td { background: #fffaf0; }
     .grand-note {
       font-size: 13px; color: #a38b6b; margin: 0 0 10px;
     }
-    .grand-note b { color: #9e631d; }
   </style>
 </head>
 <body>
@@ -56,7 +53,7 @@
   <h1>🏆 获奖名单</h1>
   <div class="sub">每 5 秒自动刷新 · 答题全对且抽奖中奖的记录，供线下发放奖品核对</div>
   <div class="count-line" id="countLine">目前共 0 人获奖</div>
-  <div class="grand-note" id="grandNote">88.88 元大奖：待揭晓</div>
+  <div class="grand-note" id="grandNote"></div>
   <div id="tableArea">
     <div class="empty">暂无获奖记录，等第一位幸运儿诞生吧～</div>
   </div>
@@ -136,8 +133,7 @@
     const sorted = [...prizes].sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
     let html = '<table><tr><th>姓名</th><th>获得的奖品</th></tr>';
     sorted.forEach(w => {
-      const isGrand = w.prize === '88.88元';
-      html += `<tr class="${isGrand ? 'grand-row' : ''}"><td>${escapeHtml(w.name)}</td>` +
+      html += `<tr><td>${escapeHtml(w.name)}</td>` +
         `<td><span class="prize-tag">${escapeHtml(w.prize)} 红包</span></td></tr>`;
     });
     html += '</table>';
