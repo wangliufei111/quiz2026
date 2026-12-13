@@ -294,11 +294,8 @@
     }
 
     .wheel-label span {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 76px;
-      height: 34px;
+      display: block;
+      width: 62px;
       text-align: center;
       font-weight: 900;
       font-size: 17px;
@@ -307,14 +304,17 @@
       text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 5px rgba(0,0,0,0.55);
       -webkit-text-stroke: 0.8px rgba(120,20,20,0.55);
       transform: translateX(-50%);
-      line-height: 1;
-      word-break: keep-all;
-      white-space: nowrap;
-      margin-left: 0;
+      line-height: 1.15;
+      white-space: normal;
       transition: transform 0.2s, background 0.2s;
     }
 
-    .wheel-label span.small { font-size: 13px; }
+    .wheel-label span.small { font-size: 13px; line-height: 1.05; }
+
+    /* 下半圈文字翻转180°保持正向，锚点设在自身中心避免位置偏移 */
+    .wheel-label span.flipped {
+      transform-origin: center center;
+    }
 
     /* 中奖扇区停止高亮闪烁 */
     .wheel-label span.hit {
@@ -324,9 +324,17 @@
 
     @keyframes hitFlash {
       0%, 100% { transform: translateX(-50%) scale(1); background: rgba(255,255,255,0); }
-      50% { transform: translateX(-50%) scale(1.28); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
+      50% { transform: translateX(-50%) scale(1.3); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
     }
-    .wheel-label span.small { font-size: 12px; }
+
+    /* 翻转格的高亮动画保留 180° 翻转 */
+    .wheel-label span.flipped.hit {
+      animation: hitFlashFlip 0.55s ease-in-out 4;
+    }
+    @keyframes hitFlashFlip {
+      0%, 100% { transform: translateX(-50%) rotate(180deg) scale(1); background: rgba(255,255,255,0); }
+      50% { transform: translateX(-50%) rotate(180deg) scale(1.3); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
+    }
 
     .wheel-pointer {
       position: absolute;
@@ -737,14 +745,24 @@
     for (let i = 0; i < 10; i++) {
       const labelDiv = document.createElement('div');
       labelDiv.className = 'wheel-label';
-      // 旋转到每个扇区的中心：扇区i的中心角度 = i*36 + 18
-      const angle = i * sectorAngle + 18;
+      const angle = i * sectorAngle + 18; // 扇区i中心角度
       labelDiv.style.transform = `rotate(${angle}deg)`;
 
       const span = document.createElement('span');
       const label = PRIZE_LABELS[i];
-      span.textContent = label; // 奖项始终公开显示
-      if (label.length >= 4) span.classList.add('small'); // "谢谢参与"等长文字用小字号
+      // "谢谢参与"拆两行，避免小扇区里挤成一团
+      if (label === '谢谢参与') {
+        span.innerHTML = '谢谢<br>参与';
+        span.classList.add('small');
+      } else {
+        span.textContent = label;
+        if (label.length >= 4) span.classList.add('small');
+      }
+      // 下半圈(90°~270°)整格额外翻转180°，使文字正向可读
+      if (angle > 90 && angle < 270) {
+        span.style.transform = 'translateX(-50%) rotate(180deg)';
+        span.classList.add('flipped');
+      }
       labelDiv.appendChild(span);
       wheelLabels.appendChild(labelDiv);
     }
