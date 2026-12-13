@@ -238,21 +238,35 @@
       height: 100%;
       border-radius: 50%;
       background: conic-gradient(
-        #f7d44a 0deg 36deg,
-        #fdae61 36deg 72deg,
-        #b8b8b8 72deg 108deg,
-        #f46d43 108deg 144deg,
-        #d53e4f 144deg 180deg,
-        #f7d44a 180deg 216deg,
-        #fdae61 216deg 252deg,
-        #b8b8b8 252deg 288deg,
-        #e8b400 288deg 324deg,
-        #f46d43 324deg 360deg
+        #ffd23f 0deg 36deg,
+        #ff9f43 36deg 72deg,
+        #ff6b9d 72deg 108deg,
+        #ff7b54 108deg 144deg,
+        #e94b6f 144deg 180deg,
+        #ffd23f 180deg 216deg,
+        #ff9f43 216deg 252deg,
+        #ff6b9d 252deg 288deg,
+        #ffb400 288deg 324deg,
+        #ff7b54 324deg 360deg
       );
       box-shadow: 0 0 0 6px #ffffff, 0 8px 20px rgba(0, 0, 0, 0.2);
       transition: transform 3s cubic-bezier(0.23, 1, 0.32, 1);
       transform: rotate(0deg);
       position: relative;
+    }
+
+    /* 分隔线：每个扇区边缘画一条白色细线，转动时更清晰 */
+    .wheel::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(255,255,255,0.55) 0deg 0.7deg,
+        transparent 0.7deg 36deg
+      );
+      pointer-events: none;
     }
 
     /* 转盘上的扇区文字层 —— 奖项始终公开显示 */
@@ -276,26 +290,42 @@
       display: flex;
       align-items: flex-start;
       justify-content: center;
-      padding-top: 14px;
+      padding-top: 46px;
     }
 
     .wheel-label span {
-      display: block;
-      width: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 76px;
+      height: 34px;
       text-align: center;
       font-weight: 900;
-      font-size: 14px;
+      font-size: 17px;
       color: #fff;
-      letter-spacing: 0.3px;
-      text-shadow: 0 1px 2px rgba(0,0,0,0.85), 0 0 4px rgba(0,0,0,0.6);
-      -webkit-text-stroke: 0.6px rgba(0,0,0,0.35);
+      letter-spacing: 0.2px;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 5px rgba(0,0,0,0.55);
+      -webkit-text-stroke: 0.8px rgba(120,20,20,0.55);
       transform: translateX(-50%);
-      line-height: 1.15;
+      line-height: 1;
       word-break: keep-all;
       white-space: nowrap;
       margin-left: 0;
+      transition: transform 0.2s, background 0.2s;
     }
 
+    .wheel-label span.small { font-size: 13px; }
+
+    /* 中奖扇区停止高亮闪烁 */
+    .wheel-label span.hit {
+      animation: hitFlash 0.55s ease-in-out 4;
+      border-radius: 10px;
+    }
+
+    @keyframes hitFlash {
+      0%, 100% { transform: translateX(-50%) scale(1); background: rgba(255,255,255,0); }
+      50% { transform: translateX(-50%) scale(1.28); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
+    }
     .wheel-label span.small { font-size: 12px; }
 
     .wheel-pointer {
@@ -907,6 +937,8 @@
 
     canSpin = false;
     spinBtn.disabled = true;
+    // 清除上一次的高亮
+    wheelLabels.querySelectorAll('span.hit').forEach(s => s.classList.remove('hit'));
 
     // 后台先决定结果（不受转盘视觉随机影响）
     let resultLabel = pickWeightedLabel();
@@ -928,6 +960,10 @@
     currentRotation = totalRotation;
 
     setTimeout(async () => {
+      // 命中扇区高亮闪烁
+      const hitSpan = wheelLabels.querySelectorAll('span')[sectorIndex];
+      if (hitSpan) hitSpan.classList.add('hit');
+
       const prizeCfg = PRIZE_WEIGHTS.find(p => p.label === resultLabel);
       if (prizeCfg && prizeCfg.value > 0) {
         prizeMessage.textContent = `🎉 恭喜获得 ${resultLabel} 红包！`;
