@@ -313,22 +313,23 @@
 
     .wheel-label span {
       display: block;
-      width: 54px;
+      width: 46px;
+      margin-left: 0;
       text-align: center;
       font-weight: 900;
-      font-size: 16px;
+      font-size: 14px;
       color: #fff;
-      letter-spacing: 0.2px;
+      letter-spacing: 0;
       text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.6);
-      -webkit-text-stroke: 1px rgba(110,15,15,0.6);
-      line-height: 1.12;
+      -webkit-text-stroke: 0.8px rgba(110,15,15,0.55);
+      line-height: 1.1;
       white-space: nowrap;
       transition: transform 0.2s, background 0.2s;
     }
 
     /* 静态标签：标签层不旋转，每格用「满高包裹 + 旋转」做极坐标定位，
        内层再反向旋转抵消，保证文字永远正向、且落在扇区半径中点上。
-       注意：内层必须 margin:0 auto 居中，否则被 flex-start 推到最左侧会跑出转盘。 */
+       关键：left:50% 配 translateX(-50%) 才真正居中（不能只靠 margin:auto）。 */
     .wheel-label.static {
       top: 0;
       height: 100%;
@@ -337,24 +338,24 @@
       transform: rotate(var(--a));
     }
     .wheel-label.static > span {
-      margin: 0 auto;
-      transform: rotate(calc(-1 * var(--a)));
+      transform: translateX(-50%) rotate(calc(-1 * var(--a)));
+      transform-origin: center center;
     }
 
-    .wheel-label span.small { font-size: 13px; line-height: 1.05; }
+    .wheel-label span.small { font-size: 11px; line-height: 1.05; }
 
     /* 中奖扇区停止高亮闪烁 */
     .wheel-label span.hit {
       animation: hitFlash 0.55s ease-in-out 4;
-      border-radius: 10px;
+      border-radius: 8px;
     }
 
     /* 高亮不改变外层位置的旋转，避免文字跑偏 */
     .wheel-label span.hit { color: #fff; }
 
     @keyframes hitFlash {
-      0%, 100% { transform: rotate(calc(-1 * var(--a))) scale(1); background: rgba(255,255,255,0); }
-      50% { transform: rotate(calc(-1 * var(--a))) scale(1.3); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
+      0%, 100% { transform: translateX(-50%) rotate(calc(-1 * var(--a))) scale(1); background: rgba(255,255,255,0); }
+      50% { transform: translateX(-50%) rotate(calc(-1 * var(--a))) scale(1.25); background: rgba(255,255,255,0.92); color: #d93b1e; -webkit-text-stroke: 0; text-shadow: none; }
     }
 
     .wheel-pointer {
