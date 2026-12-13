@@ -315,20 +315,20 @@
     .wheel-label span {
       display: block;
       text-align: center;
-      font-weight: 900;
-      font-size: 15px;
+      font-weight: 800;
+      font-size: 12px;
       color: #fff;
       letter-spacing: 0;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.6);
-      -webkit-text-stroke: 0.7px rgba(110,15,15,0.5);
-      line-height: 1.08;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.55);
+      -webkit-text-stroke: 0.5px rgba(110,15,15,0.45);
+      line-height: 1.06;
       white-space: nowrap;
-      border-radius: 6px;
-      padding: 1px 2px;
+      border-radius: 5px;
+      padding: 0 1px;
       transition: background 0.2s, color 0.2s;
     }
 
-    .wheel-label span.small { font-size: 12px; }
+    .wheel-label span.small { font-size: 10px; }
 
     /* 中奖扇区高亮闪烁：只缩放文字本身，不影响定位 */
     .wheel-label span.hit {
@@ -746,7 +746,7 @@
   function renderWheelLabels() {
     wheelLabels.innerHTML = '';
     const box = wheel.clientWidth || 340;
-    const labelRadius = box * 0.32;   // 扇形中段半径（盘半径的 64%）
+    const labelRadius = box * 0.40;   // 靠外摆，越往外弧长越长，文字越不挤
     for (let i = 0; i < 10; i++) {
       // 扇区 i 的中心角度（12 点方向为 0°，顺时针）
       const deg = i * 36 + 18;
@@ -761,11 +761,9 @@
       if (label === '谢谢参与') {
         span.innerHTML = '谢谢<br>参与';
         span.classList.add('small');
-      } else if (label === '88.88元') {
-        span.innerHTML = '88.88<br>元';
-        span.classList.add('small');
       } else {
-        span.innerHTML = label.replace('元', '<br>元');
+        // 金额一律一行显示，最省空间、归属最清楚
+        span.textContent = label;
       }
       labelDiv.appendChild(span);
       wheelLabels.appendChild(labelDiv);
