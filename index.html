@@ -1010,30 +1010,26 @@
     progressFill.style.width = '0%';
   }
 
-  // ---------- 抽奖逻辑（奖项公开 + 加权概率 + 88.88 保底必出） ----------
-  // 10个扇区，顺时针顺序：0.88×2 / 1.88×2 / 2.88×2 / 8.88×1 / 88.88×1 / 谢谢参与×2
+  // ---------- 抽奖逻辑（奖项公开 + 固定概率） ----------
+  // 10个扇区，顺时针顺序：0.88×2 / 1.88×2 / 2.88×2 / 8.88×2 / 谢谢参与×2
   const PRIZE_LABELS = [
     '0.88元', '1.88元', '谢谢参与', '2.88元', '8.88元',
-    '0.88元', '1.88元', '谢谢参与', '88.88元', '2.88元'
+    '0.88元', '1.88元', '谢谢参与', '8.88元', '2.88元'
   ];
 
-  // 后台概率权重（普通奖项，总权重100，不含88.88）。
-  // 谢谢参与 65%：约 3 个人里有 1 个中奖，体验不冷场。
-  // 88.88 元由"保底投放机制"控制（见 mustGrandPrize / grandWeightNow），保证必出且只出一次。
+  // 后台固定概率（合计100）：谢谢参与35% / 0.88=30% / 1.88=15% / 2.88=15% / 8.88=5%
+  // 转盘上 8.88 有两个格子，但概率按这里统一算（合计5%），不因格子数翻倍。
   const PRIZE_WEIGHTS = [
-    { label: '谢谢参与', weight: 65,   value: 0 },
-    { label: '0.88元',   weight: 18,   value: 0.88 },
-    { label: '1.88元',   weight: 12,   value: 1.88 },
-    { label: '2.88元',   weight: 7,    value: 2.88 },
-    { label: '8.88元',   weight: 4,    value: 8.88 },
-    { label: '88.88元',  weight: 0.2,  value: 88.88 }
+    { label: '谢谢参与', weight: 35, value: 0 },
+    { label: '0.88元',   weight: 30, value: 0.88 },
+    { label: '1.88元',   weight: 15, value: 1.88 },
+    { label: '2.88元',   weight: 15, value: 2.88 },
+    { label: '8.88元',   weight: 5,  value: 8.88 }
   ];
 
   // ===== 红包预算：全场一共 1000 元，抽完即止（与活动天数无关）=====
   const TOTAL_BUDGET = 1000;        // 现金红包总预算
   const MIN_PRIZE = 0.88;           // 最小奖项，剩余不足此值即视为"钱发完了"
-  const GRAND_HIT_SPENT = 380;      // 已发金额到这个值后，88.88 概率开始升温
-  const GRAND_FORCE_SPENT = 700;    // 已发金额到这个值仍没出 88.88 → 强制放出（此时余款充足）
 
   function valueOf(label) {
     const c = PRIZE_WEIGHTS.find(p => p.label === label);
@@ -1056,29 +1052,12 @@
     return remainAmount() < MIN_PRIZE;
   }
 
-  // ---------- 88.88 大奖：金额进度升温 + 强制保底 ----------
-  // ① 全场必有且仅有一次 ② 抽走后 records.grandPrizeWon 永久锁定，后台也不再补发
-  // ③ 以"已发金额"而非"人数"驱动，保证 1000 元发完前一定出现
-  function grandWeightNow() {
-    if (records.grandPrizeWon) return 0;                 // 已被抽走，永不再出
-    const spent = spentAmount();
-    if (spent < GRAND_HIT_SPENT) return 0.2;             // 早期低频，制造惊喜
-    const t = Math.min(1, (spent - GRAND_HIT_SPENT) / (GRAND_FORCE_SPENT - GRAND_HIT_SPENT));
-    return Math.min(60, 0.2 + t * 60);                   // 越接近预算尾声概率越高
-  }
-  function mustGrandPrize() {
-    if (records.grandPrizeWon) return false;
-    return spentAmount() >= GRAND_FORCE_SPENT;           // 已发到 700 元仍没出 → 强制放出（此时余款充足）
-  }
-
-  // 按权重抽取结果；自动剔除当前余额付不起的奖项，避免超发
+  // 按固定权重抽取结果；自动剔除当前余额付不起的奖项，避免超发
   function pickWeightedLabel() {
     const remain = remainAmount();
-    const gw = grandWeightNow();
     const pool = PRIZE_WEIGHTS
-      .filter(p => p.label !== GRAND_LABEL && p.value <= remain)
+      .filter(p => p.value <= remain)
       .map(p => ({ label: p.label, weight: p.weight }));
-    if (gw > 0 && 88.88 <= remain) pool.push({ label: GRAND_LABEL, weight: gw });
     const total = pool.reduce((s, p) => s + p.weight, 0);
     if (total <= 0) return '谢谢参与';
     let r = Math.random() * total;
@@ -1105,7 +1084,7 @@
     // 清除上一次的高亮
     wheelLabels.querySelectorAll('span.hit').forEach(s => s.classList.remove('hit'));
 
-    // 抽奖前先拉一次最新数据，保证"是否已出大奖""已发金额"是最新的（多台手机同时抽）
+    // 抽奖前先拉一次最新数据，保证"已发金额""去重记录"是最新的（多台手机同时抽）
     await loadRecords();
 
     // 【活动结束判定】1000 元红包发完即止，与活动天数无关
@@ -1114,19 +1093,9 @@
       return;
     }
 
-    // 后台先决定结果（不受转盘视觉随机影响）
-    // 先走兜底判定，再走动态概率；两者都只会在大奖未出时触发
-    let resultLabel;
-    if (mustGrandPrize()) {
-      resultLabel = GRAND_LABEL;                 // 兜底强制放出
-    } else {
-      resultLabel = pickWeightedLabel();
-    }
-    // 并发保护①：两台手机同时抽中大奖，以服务端记录为准降级
-    if (resultLabel === GRAND_LABEL && records.grandPrizeWon) {
-      resultLabel = '谢谢参与';
-    }
-    // 并发保护②：本轮写回前余额已被别人抽走，付不起的奖降级为谢谢参与
+    // 后台先决定结果（不受转盘视觉随机影响）：按固定概率抽取
+    let resultLabel = pickWeightedLabel();
+    // 并发保护：本轮写回前余额已被别人抽走，付不起的奖降级为谢谢参与
     if (valueOf(resultLabel) > remainAmount()) {
       resultLabel = '谢谢参与';
     }
@@ -1152,10 +1121,9 @@
       const hitSpan = wheelLabels.querySelectorAll('span')[sectorIndex];
       if (hitSpan) hitSpan.classList.add('hit');
 
-      // 先写记录：抽奖次数 +1、大奖标记、中奖名单（保证数据不丢）
+      // 先写记录：抽奖次数 +1、中奖名单（保证数据不丢）
       await loadRecords();
       records.spins = (records.spins || 0) + 1;
-      if (resultLabel === GRAND_LABEL) records.grandPrizeWon = true;
       records.prizes.push({
         type: 'prize',
         name: playerName,
@@ -1169,9 +1137,7 @@
       const prizeCfg = PRIZE_WEIGHTS.find(p => p.label === resultLabel);
       const justEnded = isEventOver();
       if (prizeCfg && prizeCfg.value > 0) {
-        prizeMessage.textContent = resultLabel === GRAND_LABEL
-          ? `🎉🎉 恭喜！您抽中了全场唯一 88.88 元大奖！`
-          : `🎉 恭喜获得 ${resultLabel} 红包！`;
+        prizeMessage.textContent = `🎉 恭喜获得 ${resultLabel} 红包！`;
         if (justEnded) prizeMessage.textContent += '（1000 元红包已全部发完，活动圆满结束）';
         submitPrize(resultLabel);   // 兼容旧的 ntfy 冗余上报
       } else {
@@ -1251,9 +1217,8 @@
   const RECORDS_API = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/records.json`;
   const ONE_DAY = 24 * 3600 * 1000;   // 同一手机号 24 小时内仅限答题一次
 
-  const GRAND_LABEL = '88.88元';
-
-  let records = { participants: {}, prizes: [], grandPrizeWon: false };
+  // 兼容旧数据：grandPrizeWon 字段保留读取但不再参与抽奖逻辑
+  let records = { participants: {}, prizes: [], spins: 0 };
 
   // 手机号只存哈希，不存明文（SHA-256，加固定盐）
   async function phoneHash(phone) {
