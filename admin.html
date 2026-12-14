@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>活动管理后台</title>
@@ -176,7 +179,10 @@
 
   let unlocked = false;
 
-  document.getElementById('loginBtn').addEventListener('click', () => {
+  // 安全绑定：元素不存在时跳过，避免旧缓存页面中断整个脚本
+  function on(id, fn) { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
+
+  on('loginBtn', () => {
     const v = document.getElementById('passInput').value;
     if (v === ADMIN_PASS) {
       unlocked = true;
@@ -191,6 +197,16 @@
   document.getElementById('passInput').addEventListener('keydown', e => {
     if (e.key === 'Enter') document.getElementById('loginBtn').click();
   });
+
+  // 安全写文本：元素不存在时静默跳过，避免旧缓存页面里缺元素导致整页报错
+  function setText(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  }
+  function setHtml(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = v;
+  }
 
   function decodeContent(b64) {
     return decodeURIComponent(escape(atob(b64.replace(/\s/g, ''))));
@@ -229,15 +245,13 @@
       lastData = data;
       const people = data.participants ? Object.keys(data.participants).length : 0;
       const realPrizes = (data.prizes || []).filter(p => p.prize && p.prize !== '谢谢参与');
-      document.getElementById('statPeople').textContent = people;
-      document.getElementById('statPrizes').textContent = realPrizes.length;
+      setText('statPeople', people);
+      setText('statPrizes', realPrizes.length);
       let spent = 0;
       realPrizes.forEach(p => { spent += VALUE_MAP[p.prize] || 0; });
-      document.getElementById('statBudget').textContent = spent.toFixed(2);
+      setText('statBudget', spent.toFixed(2));
       const spins = data.spins || 0;
-      document.getElementById('statGrand').textContent = data.grandPrizeWon
-        ? '已被抽走'
-        : `未出 · 已抽 ${spins} 次`;
+      setText('statGrand', data.grandPrizeWon ? '已被抽走' : `未出 · 已抽 ${spins} 次`);
       renderLedger(data);
       renderPhoneList(data);
       opMsg.textContent = '';
@@ -268,6 +282,7 @@
     const wrap = document.getElementById('ledgerWrap');
     const sumEl = document.getElementById('ledgerSum');
     const ul = document.getElementById('ledgerList');
+    if (!sumEl || !ul) return;
     ul.innerHTML = '';
 
     let total = 0;
@@ -313,16 +328,22 @@
     return [...map.values()];
   }
 
-  // 活动第1天起点：取所有中奖记录里最早的时间（兼容老数据，无需额外字段）
+  // 活动第1天起点：取所有记录（含谢谢参与）里最早时间所在"自然日"的零点
   function activityStartTs(data) {
     const list = (data && data.prizes) ? data.prizes : [];
     let min = Infinity;
     list.forEach(p => { const t = Number(p && p.ts) || 0; if (t > 0 && t < min) min = t; });
-    return isFinite(min) ? min : 0;
+    if (!isFinite(min)) return 0;
+    const d = new Date(min);
+    d.setHours(0, 0, 0, 0);   // 归到当天零点，按自然日计数
+    return d.getTime();
   }
+  // 按"自然日"算第几天：过了午夜就算新的一天（符合大家理解的"第一天/第二天"）
   function dayIndex(ts, startTs) {
     if (!startTs || !ts || ts < startTs) return 1;
-    return Math.floor((ts - startTs) / 86400000) + 1;
+    const a = new Date(startTs); a.setHours(0, 0, 0, 0);
+    const b = new Date(ts); b.setHours(0, 0, 0, 0);
+    return Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
   }
   function dayLabel(n) {
     const cn = ['零','一','二','三','四','五','六','七','八','九','十'];
@@ -338,6 +359,7 @@
 
     const sumEl = document.getElementById('phoneSum');
     const box = document.getElementById('phoneList');
+    if (!sumEl || !box) return;
     box.innerHTML = '';
 
     // 以手机号分组：同一手机号的所有中奖记录上下相邻（跨天的也聚在一起）
@@ -404,7 +426,7 @@
     return winnerPhones(data).map(e => e.phone).filter(p => /^\d{11}$/.test(p)).join('\n');
   }
 
-  document.getElementById('copyPhonesBtn').addEventListener('click', async () => {
+  on('copyPhonesBtn', async () => {
     const text = allPhonesText(lastData);
     if (!text) { opMsg.textContent = '还没有人中奖，无手机号可复制'; return; }
     try {
@@ -435,7 +457,7 @@
     return lines.join('\n');
   }
 
-  document.getElementById('copyBtn').addEventListener('click', async () => {
+  on('copyBtn', async () => {
     const text = buildTableText(lastData);
     try {
       await navigator.clipboard.writeText(text);
@@ -454,7 +476,7 @@
     }
   });
 
-  document.getElementById('csvBtn').addEventListener('click', () => {
+  on('csvBtn', () => {
     const list = sortedPrizes(lastData);
     if (!list.length) { opMsg.textContent = '暂无中奖记录可导出'; return; }
     const rows = [['手机号', '奖品', '金额', '中奖时间', '已发放']];
@@ -473,9 +495,9 @@
     opMsg.textContent = '✅ 已导出 CSV，用 Excel 打开可逐行打勾';
   });
 
-  document.getElementById('refreshBtn').addEventListener('click', refresh);
+  on('refreshBtn', refresh);
 
-  document.getElementById('resetAllBtn').addEventListener('click', async () => {
+  on('resetAllBtn', async () => {
     if (!confirm('⚠️ 确定一键重开新活动吗？\n\n将清空：所有手机号去重记录、参与人数、获奖名单、大奖状态、已发金额。\n相当于开启一场全新活动，1000 元红包和 88.88 大奖重新投放。\n此操作不可恢复！')) return;
     if (!confirm('再次确认：真的要清空全部数据、开始一场全新活动吗？')) return;
     opMsg.textContent = '正在重置...';
