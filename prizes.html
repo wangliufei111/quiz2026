@@ -43,9 +43,6 @@
       font-size: 14px; padding: 10px 20px; border-radius: 40px; cursor: pointer;
     }
 
-    .grand-note {
-      font-size: 13px; color: #a38b6b; margin: 0 0 10px;
-    }
   </style>
 </head>
 <body>
@@ -53,7 +50,6 @@
   <h1>🏆 获奖名单</h1>
   <div class="sub">每 5 秒自动刷新 · 答题全对且抽奖中奖的记录，供线下发放奖品核对</div>
   <div class="count-line" id="countLine">目前共 0 人获奖</div>
-  <div class="grand-note" id="grandNote"></div>
   <div id="tableArea">
     <div class="empty">暂无获奖记录，等第一位幸运儿诞生吧～</div>
   </div>
@@ -94,7 +90,7 @@
     }
     if (!data) return;
     const winners = Array.isArray(data.prizes) ? data.prizes : [];
-    render(winners, !!data.grandPrizeWon);
+    render(winners);
   }
 
   async function clearList() {
@@ -117,24 +113,13 @@
         },
         body: JSON.stringify({ message: 'clear prize list', content, sha: j.sha })
       });
-      render([], data.grandPrizeWon);
+      render([]);
     } catch (e) { alert('清空失败：' + e.message); }
   }
 
-  function render(winners, serverGrandWon) {
+  function render(winners) {
     // 过滤掉"谢谢参与"记录，只展示真正中奖的人
     const prizes = winners.filter(w => w && w.prize && w.prize !== '谢谢参与');
-
-    // 88.88 大奖：只在顶部用一行文字交代状态，不做特殊展示
-    const grand = prizes.find(w => w.prize === '88.88元');
-    const note = document.getElementById('grandNote');
-    if (grand) {
-      note.innerHTML = `88.88 元大奖：已由 ${escapeHtml(grand.name)} 抽中（${escapeHtml(grand.time || '')}）`;
-    } else if (serverGrandWon) {
-      note.innerHTML = '88.88 元大奖：已被抽走';
-    } else {
-      note.innerHTML = '88.88 元大奖：待揭晓';
-    }
 
     document.getElementById('countLine').textContent = `目前共 ${prizes.length} 人获奖`;
 
