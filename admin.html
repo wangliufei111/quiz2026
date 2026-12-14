@@ -77,6 +77,35 @@
     .ledger li span.big { color: #b5651d; font-weight: 800; }
     .ledger li span.t { color: #99a; font-size: 11px; }
     .ledger li.empty { color: #99a; justify-content: center; }
+
+    /* 按天小计 + 按手机号分组统计 */
+    .day-summary { margin-bottom: 14px; }
+    .day-summary .ds-title { font-size: 12px; color: #7a9296; margin-bottom: 6px; font-weight: 700; }
+    .day-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .day-chip {
+      background: #e0f2f0; color: #0f6b63; border-radius: 20px;
+      padding: 4px 10px; font-size: 12px; font-weight: 800;
+    }
+    .day-chip b { color: #d64545; }
+    .phone-block {
+      border: 1px solid #e2eeee; border-radius: 10px;
+      padding: 8px 10px; margin-bottom: 8px; background: #fff;
+    }
+    .phone-head {
+      font-size: 14px; font-weight: 800; color: #0b4f57;
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 5px; border-bottom: 1px dashed #dceaea;
+    }
+    .phone-head .times { font-size: 11px; color: #d64545; font-weight: 700; }
+    .win-row {
+      display: flex; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: #456; padding: 5px 2px 0 6px;
+    }
+    .win-row .day-tag {
+      background: #fff4d6; color: #9e631d; border-radius: 8px;
+      padding: 1px 7px; font-weight: 800; margin-right: 6px;
+    }
+    .win-row span.big { color: #b5651d; font-weight: 800; }
   </style>
 </head>
 <body>
@@ -96,7 +125,8 @@
   <div id="adminView" class="hidden">
     <div class="stats">
       <div class="stat"><div class="num" id="statPeople">-</div><div class="lbl">累计参与人数</div></div>
-      <div class="stat"><div class="num" id="statPrizes">-</div><div class="lbl">实际中奖人数</div></div>
+      <div class="stat"><div class="num" id="statPrizes">-</div><div class="lbl">实际中奖人次</div></div>
+      <div class="stat"><div class="num" id="statBudget">-</div><div class="lbl">已发红包 / 1000元</div></div>
       <div class="stat grand"><div class="num" id="statGrand">-</div><div class="lbl">88.88元大奖状态</div></div>
     </div>
 
@@ -108,23 +138,23 @@
       <ul id="ledgerList"></ul>
     </div>
 
-    <div class="ops-title">中奖者手机号（发红包用）</div>
-    <button class="btn ghost" id="copyPhonesBtn">📱 复制中奖者手机号</button>
+    <div class="ops-title">中奖手机号统计（按天 · 发红包用）</div>
+    <button class="btn ghost" id="copyPhonesBtn">📱 复制中奖者手机号（一行一个）</button>
     <div class="ledger" id="phoneWrap">
       <div class="ledger-sum" id="phoneSum">—</div>
-      <ul id="phoneList"></ul>
+      <div id="phoneList"></div>
     </div>
 
     <div class="ops-title">操作</div>
     <button class="btn ghost" id="refreshBtn">🔄 刷新数据</button>
-    <button class="btn ghost" id="resetGrandBtn">🎯 恢复88.88大奖（重新可中）</button>
     <button class="btn danger" id="resetAllBtn">⚠️ 一键重开新活动（清空全部）</button>
     <div class="msg" id="opMsg"></div>
 
     <div class="tip">
-      「一键重开」会清空：所有手机号去重记录、参与人数、获奖名单、大奖已抽标记、抽奖次数——相当于开一场全新活动，所有人可重新答题抽奖。<br>
-      「恢复88.88大奖」只重置大奖状态，不影响现有参与与获奖记录。<br>
-      88.88 元为<b>保底必出</b>机制：500 人规模内一定会有人抽到，且只出一次。后半程概率自动升高，最后 40 个名额内强制放出。
+      红包总额 <b>1000 元</b>，抽完即止，与活动天数无关；已发金额见上方「已发红包」。<br>
+      88.88 元<b>全场唯一、保底必出</b>：已发金额到 700 元仍未抽出时强制放出；一旦抽出即永久锁定，<b>后台不再补发</b>。<br>
+      「中奖手机号统计」按活动自然日分组，同一手机号多次中奖会上下相邻列出并标注第几天，方便逐笔核对发钱。<br>
+      「一键重开」会清空全部数据（去重记录、参与人数、获奖名单、大奖状态），相当于开一场全新活动。
     </div>
   </div>
 </div>
@@ -201,10 +231,13 @@
       const realPrizes = (data.prizes || []).filter(p => p.prize && p.prize !== '谢谢参与');
       document.getElementById('statPeople').textContent = people;
       document.getElementById('statPrizes').textContent = realPrizes.length;
+      let spent = 0;
+      realPrizes.forEach(p => { spent += VALUE_MAP[p.prize] || 0; });
+      document.getElementById('statBudget').textContent = spent.toFixed(2);
       const spins = data.spins || 0;
       document.getElementById('statGrand').textContent = data.grandPrizeWon
         ? '已被抽走'
-        : `未出 · 已抽 ${spins}/500`;
+        : `未出 · 已抽 ${spins} 次`;
       renderLedger(data);
       renderPhoneList(data);
       opMsg.textContent = '';
@@ -280,33 +313,90 @@
     return [...map.values()];
   }
 
+  // 活动第1天起点：取所有中奖记录里最早的时间（兼容老数据，无需额外字段）
+  function activityStartTs(data) {
+    const list = (data && data.prizes) ? data.prizes : [];
+    let min = Infinity;
+    list.forEach(p => { const t = Number(p && p.ts) || 0; if (t > 0 && t < min) min = t; });
+    return isFinite(min) ? min : 0;
+  }
+  function dayIndex(ts, startTs) {
+    if (!startTs || !ts || ts < startTs) return 1;
+    return Math.floor((ts - startTs) / 86400000) + 1;
+  }
+  function dayLabel(n) {
+    const cn = ['零','一','二','三','四','五','六','七','八','九','十'];
+    if (n <= 10) return '第' + cn[n] + '天';
+    if (n < 20) return '第' + cn[10] + (n - 10 ? cn[n - 10] : '') + '天';
+    return '第' + n + '天';
+  }
+
   function renderPhoneList(data) {
-    const winners = winnerPhones(data);
+    const list = sortedPrizes(data);            // 已剔除谢谢参与（时间倒序）
     const totalPeople = (data && data.participants) ? Object.keys(data.participants).length : 0;
+    const startTs = activityStartTs(data);
 
     const sumEl = document.getElementById('phoneSum');
-    const ul = document.getElementById('phoneList');
-    ul.innerHTML = '';
+    const box = document.getElementById('phoneList');
+    box.innerHTML = '';
 
-    sumEl.innerHTML = `参与 ${totalPeople} 人 · 抽中红包 <b>${winners.length}</b> 人` +
-      (winners.length ? '（可直接复制去支付宝转账）' : '');
+    // 以手机号分组：同一手机号的所有中奖记录上下相邻（跨天的也聚在一起）
+    const byPhone = new Map();
+    list.forEach(p => {
+      const phone = (p.phone && p.phone.length === 11) ? p.phone : (p.name || '未知');
+      if (!byPhone.has(phone)) byPhone.set(phone, []);
+      byPhone.get(phone).push(p);
+    });
+    const winners = [...byPhone.keys()];
+    let totalAmount = 0;
+    list.forEach(p => { totalAmount += VALUE_MAP[p.prize] || 0; });
+
+    sumEl.innerHTML = `参与 ${totalPeople} 人 · 抽中红包 <b>${winners.length}</b> 人 · ` +
+      `${list.length} 人次 · 合计 <b>${totalAmount.toFixed(2)} 元</b>`;
 
     if (!winners.length) {
-      const li = document.createElement('li');
-      li.className = 'empty';
-      li.textContent = '还没有人中奖';
-      ul.appendChild(li);
+      box.innerHTML = '<div class="ledger-sum" style="border:none;text-align:center;color:#99a">还没有人中奖</div>';
       return;
     }
-    winners.forEach(e => {
-      const li = document.createElement('li');
-      const left = document.createElement('div');
-      left.innerHTML = `${e.phone} <span class="t">${e.time || ''}</span>`;
-      const right = document.createElement('div');
-      right.innerHTML = `<span class="${e.prize === '88.88元' ? 'big' : ''}">${e.prize}</span>`;
-      li.appendChild(left);
-      li.appendChild(right);
-      ul.appendChild(li);
+
+    // 顶部：按天小计（第1天/第2天…各多少人次、多少钱）
+    const byDay = new Map();
+    list.forEach(p => {
+      const d = dayIndex(Number(p.ts) || 0, startTs);
+      const st = byDay.get(d) || { c: 0, a: 0 };
+      st.c += 1; st.a += (VALUE_MAP[p.prize] || 0);
+      byDay.set(d, st);
+    });
+    const dsWrap = document.createElement('div');
+    dsWrap.className = 'day-summary';
+    dsWrap.innerHTML = '<div class="ds-title">按天小计</div><div class="day-chips">' +
+      [...byDay.keys()].sort((a, b) => a - b).map(d => {
+        const st = byDay.get(d);
+        return `<span class="day-chip">${dayLabel(d)} · ${st.c} 人次 · <b>${st.a.toFixed(2)}元</b></span>`;
+      }).join('') + '</div>';
+    box.appendChild(dsWrap);
+
+    // 主体：每个手机号一个块，块内该号所有中奖记录上下相邻，逐条标注"第几天抽到"
+    byPhone.forEach((wins, phone) => {
+      wins.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0)); // 当天内按时间正序
+      const amt = wins.reduce((s, p) => s + (VALUE_MAP[p.prize] || 0), 0);
+      const block = document.createElement('div');
+      block.className = 'phone-block';
+      const head = document.createElement('div');
+      head.className = 'phone-head';
+      head.innerHTML = `<span>📱 ${phone}</span>` +
+        `<span class="times">${wins.length > 1 ? '中奖 ' + wins.length + ' 次 · ' : ''}合计 ${amt.toFixed(2)} 元</span>`;
+      block.appendChild(head);
+      wins.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'win-row';
+        const dIdx = dayIndex(Number(p.ts) || 0, startTs);
+        row.innerHTML =
+          `<span><span class="day-tag">${dayLabel(dIdx)}抽到</span>${p.time || ''}</span>` +
+          `<span class="${p.prize === '88.88元' ? 'big' : ''}">${p.prize}</span>`;
+        block.appendChild(row);
+      });
+      box.appendChild(block);
     });
   }
 
@@ -385,31 +475,16 @@
 
   document.getElementById('refreshBtn').addEventListener('click', refresh);
 
-  document.getElementById('resetGrandBtn').addEventListener('click', async () => {
-    if (!confirm('确定恢复 88.88 元大奖为「可抽取」状态吗？')) return;
-    try {
-      const { data, sha } = await readRecords();
-      data.grandPrizeWon = false;
-      await writeRecords(data, sha, 'reset grand prize');
-      opMsg.style.color = '#0f7a70';
-      opMsg.textContent = '✅ 已恢复，88.88 大奖重新可中';
-      await refresh();
-    } catch (e) {
-      opMsg.textContent = '操作失败：' + e.message;
-      opMsg.style.color = '#d64545';
-    }
-  });
-
   document.getElementById('resetAllBtn').addEventListener('click', async () => {
-    if (!confirm('⚠️ 确定一键重开新活动吗？\n\n将清空：所有手机号去重记录、参与人数、获奖名单、大奖状态。\n此操作不可恢复！')) return;
+    if (!confirm('⚠️ 确定一键重开新活动吗？\n\n将清空：所有手机号去重记录、参与人数、获奖名单、大奖状态、已发金额。\n相当于开启一场全新活动，1000 元红包和 88.88 大奖重新投放。\n此操作不可恢复！')) return;
     if (!confirm('再次确认：真的要清空全部数据、开始一场全新活动吗？')) return;
     opMsg.textContent = '正在重置...';
     try {
       const { sha } = await readRecords();
-      const fresh = { participants: {}, prizes: [], grandPrizeWon: false, spins: 0 };
+      const fresh = { participants: {}, prizes: [], grandPrizeWon: false, spins: 0, eventStart: Date.now() };
       await writeRecords(fresh, sha, 'reset all for new event');
       opMsg.style.color = '#0f7a70';
-      opMsg.textContent = '✅ 已重开，所有数据已清空';
+      opMsg.textContent = '✅ 已重开，所有数据已清空，新活动开始';
       await refresh();
     } catch (e) {
       opMsg.textContent = '操作失败：' + e.message;
