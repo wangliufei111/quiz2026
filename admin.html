@@ -130,7 +130,7 @@
       <div class="stat"><div class="num" id="statPeople">-</div><div class="lbl">累计参与人数</div></div>
       <div class="stat"><div class="num" id="statPrizes">-</div><div class="lbl">实际中奖人次</div></div>
       <div class="stat"><div class="num" id="statBudget">-</div><div class="lbl">已发红包 / 1000元</div></div>
-      <div class="stat grand"><div class="num" id="statGrand">-</div><div class="lbl">88.88元大奖状态</div></div>
+      <div class="stat grand"><div class="num" id="statGrand">-</div><div class="lbl">剩余可发红包</div></div>
     </div>
 
     <div class="ops-title">发奖用</div>
@@ -155,9 +155,9 @@
 
     <div class="tip">
       红包总额 <b>1000 元</b>，抽完即止，与活动天数无关；已发金额见上方「已发红包」。<br>
-      88.88 元<b>全场唯一、保底必出</b>：已发金额到 700 元仍未抽出时强制放出；一旦抽出即永久锁定，<b>后台不再补发</b>。<br>
+      中奖概率固定：谢谢参与 35%、0.88 元 30%、1.88 元 15%、2.88 元 15%、8.88 元 5%。<br>
       「中奖手机号统计」按活动自然日分组，同一手机号多次中奖会上下相邻列出并标注第几天，方便逐笔核对发钱。<br>
-      「一键重开」会清空全部数据（去重记录、参与人数、获奖名单、大奖状态），相当于开一场全新活动。
+      「一键重开」会清空全部数据（去重记录、参与人数、获奖名单、已发金额），相当于开一场全新活动。
     </div>
   </div>
 </div>
@@ -265,8 +265,8 @@
       let spent = 0;
       realPrizes.forEach(p => { spent += VALUE_MAP[p.prize] || 0; });
       setText('statBudget', spent.toFixed(2));
-      const spins = data.spins || 0;
-      setText('statGrand', data.grandPrizeWon ? '已被抽走' : `未出 · 已抽 ${spins} 次`);
+      const remain = Math.max(0, 1000 - spent);
+      setText('statGrand', remain.toFixed(2) + ' 元');
       renderLedger(data);
       renderPhoneList(data);
       opMsg.textContent = '';
@@ -281,7 +281,7 @@
 
   const VALUE_MAP = {
     '0.88元': 0.88, '1.88元': 1.88, '2.88元': 2.88,
-    '8.88元': 8.88, '88.88元': 88.88
+    '8.88元': 8.88
   };
 
   function sortedPrizes(data) {
@@ -304,8 +304,7 @@
     list.forEach(p => { total += VALUE_MAP[p.prize] || 0; });
 
     sumEl.innerHTML = list.length
-      ? `中奖 ${list.length} 人次 · 合计应发 <b>${total.toFixed(2)} 元</b>` +
-        (list.some(p => p.prize === '88.88元') ? '（含 88.88 大奖 ✅）' : '（88.88 大奖尚未抽出）')
+      ? `中奖 ${list.length} 人次 · 合计应发 <b>${total.toFixed(2)} 元</b>`
       : '暂无中奖记录';
 
     if (!list.length) {
@@ -322,7 +321,7 @@
       const phoneTxt = p.phone && p.phone.length === 11 ? p.phone : (p.name || '-');
       left.innerHTML = `${phoneTxt} <span class="t">${p.time || ''}</span>`;
       const right = document.createElement('div');
-      right.innerHTML = `<span class="${p.prize === '88.88元' ? 'big' : ''}">${p.prize}</span>`;
+      right.innerHTML = `<span class="${p.prize === '8.88元' ? 'big' : ''}">${p.prize}</span>`;
       li.appendChild(left);
       li.appendChild(right);
       ul.appendChild(li);
@@ -430,7 +429,7 @@
         const dIdx = dayIndex(Number(p.ts) || 0, startTs);
         row.innerHTML =
           `<span><span class="day-tag">${dayLabel(dIdx)}抽到</span>${p.time || ''}</span>` +
-          `<span class="${p.prize === '88.88元' ? 'big' : ''}">${p.prize}</span>`;
+          `<span class="${p.prize === '8.88元' ? 'big' : ''}">${p.prize}</span>`;
         block.appendChild(row);
       });
       box.appendChild(block);
@@ -513,13 +512,13 @@
   on('refreshBtn', refresh);
 
   on('resetAllBtn', async () => {
-    if (!confirm('⚠️ 确定一键重开新活动吗？\n\n将清空：所有手机号去重记录、参与人数、获奖名单、大奖状态、已发金额。\n相当于开启一场全新活动，1000 元红包和 88.88 大奖重新投放。\n此操作不可恢复！')) return;
+    if (!confirm('⚠️ 确定一键重开新活动吗？\n\n将清空：所有手机号去重记录、参与人数、获奖名单、已发金额。\n相当于开启一场全新活动，1000 元红包重新投放。\n此操作不可恢复！')) return;
     if (!confirm('再次确认：真的要清空全部数据、开始一场全新活动吗？')) return;
     opMsg.textContent = '正在重置...';
     try {
       const { sha } = await readRecords();
       if (!sha) { opMsg.style.color = '#d64545'; opMsg.textContent = '重开需要写入权限，请在能正常访问 GitHub 的网络下操作'; return; }
-      const fresh = { participants: {}, prizes: [], grandPrizeWon: false, spins: 0, eventStart: Date.now() };
+      const fresh = { participants: {}, prizes: [], spins: 0, eventStart: Date.now() };
       await writeRecords(fresh, sha, 'reset all for new event');
       opMsg.style.color = '#0f7a70';
       opMsg.textContent = '✅ 已重开，所有数据已清空，新活动开始';
