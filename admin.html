@@ -215,13 +215,28 @@
     return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
   }
 
+  // 读取记录：优先走实时 GitHub API（3秒超时），不通则回退到本域名静态 records.json
+  // 这样即使 api.github.com 被网络挡住，后台也能正常显示数据，不会卡在"正在读取"
   async function readRecords() {
-    const r = await fetch(RECORDS_API + '?t=' + Date.now(), {
-      headers: { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' }
-    });
-    if (!r.ok) throw new Error('读取失败 ' + r.status);
-    const j = await r.json();
-    return { data: JSON.parse(decodeContent(j.content)), sha: j.sha };
+    // ① 实时 API（网络通畅时数据最新，并能拿到 sha 用于写入）
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 3000);
+      const r = await fetch(RECORDS_API + '?t=' + Date.now(), {
+        headers: { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' },
+        signal: ctl.signal
+      });
+      clearTimeout(timer);
+      if (r.ok) {
+        const j = await r.json();
+        return { data: JSON.parse(decodeContent(j.content)), sha: j.sha, live: true };
+      }
+    } catch (e) { /* 超时或被挡，走下面的回退 */ }
+
+    // ② 回退：读本域名（GitHub Pages）下的静态数据文件，这个域名一定能通
+    const r2 = await fetch('./records.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r2.ok) throw new Error('读取失败（实时接口与本地快照均不可用）');
+    return { data: await r2.json(), sha: null, live: false };
   }
 
   async function writeRecords(data, sha, message) {
@@ -503,6 +518,7 @@
     opMsg.textContent = '正在重置...';
     try {
       const { sha } = await readRecords();
+      if (!sha) { opMsg.style.color = '#d64545'; opMsg.textContent = '重开需要写入权限，请在能正常访问 GitHub 的网络下操作'; return; }
       const fresh = { participants: {}, prizes: [], grandPrizeWon: false, spins: 0, eventStart: Date.now() };
       await writeRecords(fresh, sha, 'reset all for new event');
       opMsg.style.color = '#0f7a70';
