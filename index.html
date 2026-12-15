@@ -1087,9 +1087,9 @@
     // 抽奖前先拉一次最新数据，保证"已发金额""去重记录"是最新的（多台手机同时抽）
     await loadRecords();
 
-    // 【活动结束判定】1000 元红包发完即止，与活动天数无关
+    // 【活动结束判定】红包发完即止 → 结束语用"现金红包已发放完毕"
     if (isEventOver()) {
-      await showEventEnded();
+      await showEventEnded('budget');
       return;
     }
 
@@ -1151,17 +1151,22 @@
   }
 
   // 活动已结束：把界面收敛到一张"活动结束"卡片，阻止继续答题/抽奖
-  async function showEventEnded() {
+  // reason='time'  → 到达活动时间截止（12/19 23:59），红包可能还有剩余
+  // reason='budget'→ 现金红包提前发完（1000 元），时间可能还没到
+  async function showEventEnded(reason) {
     const spent = spentAmount();
+    const byTime = reason === 'time';
     noticeScreen.classList.add('hidden');
     startScreen.classList.add('hidden');
     quizSection.classList.add('hidden');
     lotterySection.classList.remove('active');
-    // 复用须知卡片外壳，替换成结束文案
+    // 复用须知卡片外壳，替换成结束文案（两种结束原因各用各的结束语）
     noticeScreen.innerHTML =
-      '<div class="emoji-big">🎉</div>' +
+      '<div class="emoji-big">' + (byTime ? '⏰' : '🎉') + '</div>' +
       '<h2>活动已结束</h2>' +
-      '<div class="lead">现金红包发放完毕<br>感谢大家的热情参与！</div>' +
+      '<div class="lead">' + (byTime
+        ? '活动时间已过，活动截止<br>感谢大家的热情参与！'
+        : '现金红包已发放完毕<br>感谢大家的热情参与！') + '</div>' +
       '<div class="notice-list"><li><span class="no">✓</span><span>本次活动累计发出红包 <b class="cash">' +
       spent.toFixed(2) + ' 元</b>，获奖名单可在「获奖名单」页面查看。</span></li></div>';
     noticeScreen.classList.remove('hidden');
@@ -1327,7 +1332,7 @@
     if (!isUnlimited && phase === 'after') {
       startBtn.disabled = false;
       startBtn.textContent = '开始答题 →';
-      await showEventEnded();
+      await showEventEnded('time');
       return;
     }
     // ② 按自然日去重：同一天只能答一次（今天不足24小时也算一天），次日 00:00 起可再答
@@ -1342,7 +1347,7 @@
     if (!isUnlimited && isEventOver()) {
       startBtn.disabled = false;
       startBtn.textContent = '开始答题 →';
-      await showEventEnded();
+      await showEventEnded('budget');
       return;
     }
     // 登记参与人：存明文手机号（管理员后台需要用于发红包转账）
