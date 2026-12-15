@@ -109,6 +109,30 @@
       padding: 1px 7px; font-weight: 800; margin-right: 6px;
     }
     .win-row span.big { color: #b5651d; font-weight: 800; }
+
+    /* ===== 统计报表：按人汇总表 + 按天汇总表 ===== */
+    .report { margin-bottom: 18px; }
+    .table-scroll { overflow-x: auto; border: 1px solid #dceaea; border-radius: 10px; }
+    table.report-table {
+      border-collapse: collapse; width: 100%; font-size: 12px; background: #fff;
+      white-space: nowrap;
+    }
+    table.report-table th, table.report-table td {
+      border-bottom: 1px solid #eef3f3; border-right: 1px solid #eef3f3;
+      padding: 7px 9px; text-align: center;
+    }
+    table.report-table th { background: #eef7f6; color: #0f6b63; font-weight: 800; position: sticky; top: 0; }
+    table.report-table td.l { text-align: left; }
+    table.report-table tr.grand-total td { background: #fff4d6; color: #9e631d; font-weight: 800; }
+    table.report-table td.day-hit { color: #0f7a70; font-weight: 800; }
+    .day-section { margin-bottom: 14px; }
+    .day-section h4 {
+      font-size: 13px; color: #0b4f57; padding: 6px 8px; margin-bottom: 5px;
+      background: #e8f4f3; border-radius: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .day-section h4 .dsum { font-size: 12px; color: #d64545; font-weight: 800; }
+    .btn.small { font-size: 14px; padding: 10px 14px; margin: 4px 0; }
   </style>
 </head>
 <body>
@@ -146,6 +170,22 @@
     <div class="ledger" id="phoneWrap">
       <div class="ledger-sum" id="phoneSum">—</div>
       <div id="phoneList"></div>
+    </div>
+
+    <!-- 报表1：按人汇总（五天总表） -->
+    <div class="ops-title">📊 报表一 · 五天中奖总表（按号码汇总）</div>
+    <button class="btn ghost small" id="personCsvBtn">⬇️ 导出总表 CSV（Excel 可打开）</button>
+    <div class="report">
+      <div class="ledger-sum" id="personSum">—</div>
+      <div class="table-scroll"><table class="report-table" id="personTable"></table></div>
+    </div>
+
+    <!-- 报表2：按天分组 -->
+    <div class="ops-title">📅 报表二 · 按天中奖明细（每天谁中了多少）</div>
+    <button class="btn ghost small" id="dayCsvBtn">⬇️ 导出按天 CSV（Excel 可打开）</button>
+    <div class="report">
+      <div class="ledger-sum" id="daySum">—</div>
+      <div id="dayReport"></div>
     </div>
 
     <div class="ops-title">操作</div>
@@ -269,6 +309,8 @@
       setText('statGrand', remain.toFixed(2) + ' 元');
       renderLedger(data);
       renderPhoneList(data);
+      renderPersonReport(data);
+      renderDayReport(data);
       opMsg.textContent = '';
     } catch (e) {
       opMsg.textContent = '读取失败：' + e.message;
@@ -435,6 +477,160 @@
       box.appendChild(block);
     });
   }
+
+  // ============================================================
+  // 统计报表（纯只读：全部基于 sortedPrizes(data) 展示，不写任何数据）
+  // 报表一：按号码汇总的五天总表；报表二：按天分组明细
+  // 天数口径沿用现有 activityStartTs/dayIndex，与「中奖手机号统计」完全一致
+  // ============================================================
+  const REPORT_DAYS = 5;
+
+  function dayDateLabel(d, startTs) {
+    if (!startTs) return '';
+    const dt = new Date(startTs + (d - 1) * 86400000);
+    return (dt.getMonth() + 1) + '/' + dt.getDate();
+  }
+
+  // ---- 报表一：按号码汇总 ----
+  function buildPersonAgg(data) {
+    const list = sortedPrizes(data);
+    const startTs = activityStartTs(data);
+    let maxDay = REPORT_DAYS;
+    const map = new Map();
+    list.forEach(p => {
+      const d = dayIndex(Number(p.ts) || 0, startTs);
+      if (d > maxDay) maxDay = d;
+      const phone = (p.phone && p.phone.length === 11) ? p.phone : (p.name || '未知');
+      const amt = VALUE_MAP[p.prize] || 0;
+      if (!map.has(phone)) map.set(phone, { phone, days: {}, count: 0, total: 0 });
+      const e = map.get(phone);
+      e.days[d] = (e.days[d] || 0) + amt;
+      e.count += 1;
+      e.total += amt;
+    });
+    const rows = [...map.values()].sort((a, b) => (b.total - a.total) || (b.count - a.count));
+    return { rows, maxDay, startTs, list };
+  }
+
+  function renderPersonReport(data) {
+    const sumEl = document.getElementById('personSum');
+    const table = document.getElementById('personTable');
+    if (!sumEl || !table) return;
+    const { rows, maxDay, startTs, list } = buildPersonAgg(data);
+    if (!rows.length) { sumEl.textContent = '暂无中奖记录'; table.innerHTML = ''; return; }
+    const grand = list.reduce((s, p) => s + (VALUE_MAP[p.prize] || 0), 0);
+    sumEl.innerHTML = `中奖 <b>${rows.length}</b> 个号码 · ${list.length} 人次 · 合计 <b>${grand.toFixed(2)} 元</b>`;
+    let h = '<thead><tr><th class="l">手机号</th>';
+    for (let d = 1; d <= maxDay; d++) {
+      h += `<th>${dayLabel(d)}<br><span style="font-weight:400;color:#9aa">${dayDateLabel(d, startTs)}</span></th>`;
+    }
+    h += '<th>次数</th><th>合计</th></tr></thead><tbody>';
+    rows.forEach(e => {
+      h += `<tr><td class="l">${e.phone}</td>`;
+      for (let d = 1; d <= maxDay; d++) {
+        const v = e.days[d] || 0;
+        h += `<td class="${v ? 'day-hit' : ''}">${v ? v.toFixed(2) : '·'}</td>`;
+      }
+      h += `<td>${e.count}</td><td class="day-hit">${e.total.toFixed(2)}</td></tr>`;
+    });
+    h += '<tr class="grand-total"><td class="l">合计</td>';
+    for (let d = 1; d <= maxDay; d++) {
+      let s = 0; rows.forEach(e => { s += (e.days[d] || 0); });
+      h += `<td>${s ? s.toFixed(2) : '·'}</td>`;
+    }
+    h += `<td>${list.length}</td><td>${grand.toFixed(2)}</td></tr></tbody>`;
+    table.innerHTML = h;
+  }
+
+  // ---- 报表二：按天分组明细 ----
+  function buildDayGroups(data) {
+    const list = sortedPrizes(data);
+    const startTs = activityStartTs(data);
+    let maxDay = REPORT_DAYS;
+    const groups = new Map();
+    list.forEach(p => {
+      const d = dayIndex(Number(p.ts) || 0, startTs);
+      if (d > maxDay) maxDay = d;
+      if (!groups.has(d)) groups.set(d, []);
+      groups.get(d).push(p);
+    });
+    return { groups, maxDay, startTs, list };
+  }
+
+  function renderDayReport(data) {
+    const sumEl = document.getElementById('daySum');
+    const box = document.getElementById('dayReport');
+    if (!sumEl || !box) return;
+    const { groups, maxDay, startTs, list } = buildDayGroups(data);
+    const grand = list.reduce((s, p) => s + (VALUE_MAP[p.prize] || 0), 0);
+    sumEl.innerHTML = `共 <b>${maxDay}</b> 天 · ${list.length} 人次 · 合计 <b>${grand.toFixed(2)} 元</b>`;
+    box.innerHTML = '';
+    for (let d = 1; d <= maxDay; d++) {
+      const arr = (groups.get(d) || []).slice().sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+      const dayTotal = arr.reduce((s, p) => s + (VALUE_MAP[p.prize] || 0), 0);
+      const sec = document.createElement('div');
+      sec.className = 'day-section';
+      let h = `<h4><span>${dayLabel(d)}（${dayDateLabel(d, startTs)}）</span>` +
+        `<span class="dsum">${arr.length} 人次 · ${dayTotal.toFixed(2)} 元</span></h4>`;
+      if (arr.length) {
+        h += '<div class="table-scroll"><table class="report-table">' +
+          '<thead><tr><th>手机号</th><th>奖项</th><th>金额</th><th>中奖时间</th></tr></thead><tbody>';
+        arr.forEach(p => {
+          const phone = (p.phone && p.phone.length === 11) ? p.phone : (p.name || '-');
+          h += `<tr><td class="l">${phone}</td><td>${p.prize}</td>` +
+            `<td class="day-hit">${(VALUE_MAP[p.prize] || 0).toFixed(2)}</td><td>${p.time || ''}</td></tr>`;
+        });
+        h += '</tbody></table></div>';
+      } else {
+        h += '<div style="font-size:12px;color:#99a;padding:6px 9px">当天暂无中奖</div>';
+      }
+      sec.innerHTML = h;
+      box.appendChild(sec);
+    }
+  }
+
+  // ---- CSV 导出通用 ----
+  function downloadReportCsv(rows, name) {
+    const csv = '\ufeff' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    opMsg.style.color = '#0f7a70';
+    opMsg.textContent = '✅ 已导出 CSV，用 Excel 打开';
+  }
+
+  on('personCsvBtn', () => {
+    const { rows, maxDay, startTs } = buildPersonAgg(lastData);
+    if (!rows.length) { opMsg.textContent = '暂无中奖记录可导出'; return; }
+    const head = ['手机号'];
+    for (let d = 1; d <= maxDay; d++) head.push(dayLabel(d) + '(' + dayDateLabel(d, startTs) + ')金额');
+    head.push('中奖次数', '五天合计');
+    const out = [head];
+    rows.forEach(e => {
+      const r = [e.phone];
+      for (let d = 1; d <= maxDay; d++) r.push((e.days[d] || 0).toFixed(2));
+      r.push(String(e.count), e.total.toFixed(2));
+      out.push(r);
+    });
+    downloadReportCsv(out, '五天中奖总表_按号码');
+  });
+
+  on('dayCsvBtn', () => {
+    const { groups, maxDay, startTs, list } = buildDayGroups(lastData);
+    if (!list.length) { opMsg.textContent = '暂无中奖记录可导出'; return; }
+    const out = [['天数', '日期', '手机号', '奖项', '金额', '中奖时间']];
+    for (let d = 1; d <= maxDay; d++) {
+      const arr = (groups.get(d) || []).slice().sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+      arr.forEach(p => {
+        const phone = (p.phone && p.phone.length === 11) ? p.phone : (p.name || '');
+        out.push([dayLabel(d), dayDateLabel(d, startTs), phone, p.prize, (VALUE_MAP[p.prize] || 0).toFixed(2), p.time || '']);
+      });
+    }
+    downloadReportCsv(out, '中奖明细_按天');
+  });
 
   function allPhonesText(data) {
     return winnerPhones(data).map(e => e.phone).filter(p => /^\d{11}$/.test(p)).join('\n');
