@@ -540,7 +540,7 @@
   <div id="noticeScreen" class="notice-card">
     <div class="emoji-big">📢</div>
     <h2>答题须知</h2>
-    <div class="lead">长江生态保护 · 知识竞答<br>参与前请先阅读以下三条说明</div>
+    <div class="lead">长江生态保护 · 知识竞答<br>活动时间：<b>12 月 15 日 — 12 月 19 日</b><br>参与前请先阅读以下三条说明</div>
     <ol class="notice-list">
       <li><span class="no">1</span><span><b>现金红包多多</b>，<b>抽完即止</b>，发完活动随即结束。</span></li>
       <li><span class="no">2</span><span>所填手机号码须为<b>支付宝绑定并实名认证的号码</b>，以便后续发放中奖现金。</span></li>
@@ -1193,14 +1193,13 @@
   }
 
   // ---------- 事件绑定 ----------
-  // 点"我已阅读"：先确认活动没结束，再进入填号页
+  // 点"我已阅读"：进入填号页。真正的时间/次数/红包拦截统一在 startBtn（此时已知手机号，可识别管理员号）
   agreeBtn.addEventListener('click', async () => {
     agreeBtn.disabled = true;
     agreeBtn.textContent = '正在确认...';
     await loadRecords();
     agreeBtn.disabled = false;
     agreeBtn.textContent = '我已阅读，开始答题 →';
-    if (isEventOver()) { await showEventEnded(); return; }
     noticeScreen.classList.add('hidden');
     startScreen.classList.remove('hidden');
     refreshParticipantCount();
@@ -1210,12 +1209,27 @@
   spinBtn.addEventListener('click', spinWheel);
   resetFromLottery.addEventListener('click', resetAll);
 
-  // ---------- 持久化存储：GitHub 仓库 records.json（手机号哈希 + 7天去重 + 人数统计）----------
+  // ---------- 持久化存储：GitHub 仓库 records.json（手机号 + 按自然日去重 + 人数统计）----------
   const GH_OWNER = 'wangliufei111';
   const GH_REPO = 'quiz2026';
   const GH_TOKEN = String.fromCharCode(103,104,112,95)+['04fw1Cy','3Flpp7K','DKdAU25','DpjNQwv','SL2d2mV','I'].join('');
   const RECORDS_API = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/records.json`;
-  const ONE_DAY = 24 * 3600 * 1000;   // 同一手机号 24 小时内仅限答题一次
+
+  // ===== 活动时间窗口：2026-12-15 00:00 至 2026-12-19 23:59:59（共5天，本地时间）=====
+  const EVENT_START = new Date(2026, 11, 15, 0, 0, 0, 0).getTime();
+  const EVENT_END   = new Date(2026, 11, 19, 23, 59, 59, 999).getTime();
+  // 当前阶段：before=未开始 / ongoing=进行中 / after=已结束
+  function eventPhase() {
+    const n = Date.now();
+    if (n < EVENT_START) return 'before';
+    if (n > EVENT_END) return 'after';
+    return 'ongoing';
+  }
+  // 同一自然日判断（今天即使不足24小时也算作一天，次日 00:00 起可再答）
+  function sameNaturalDay(a, b) {
+    const x = new Date(a), y = new Date(b);
+    return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+  }
 
   // 兼容旧数据：grandPrizeWon 字段保留读取但不再参与抽奖逻辑
   let records = { participants: {}, prizes: [], spins: 0 };
@@ -1299,19 +1313,33 @@
     const hash = await phoneHash(phone);
     await loadRecords();
     const now = Date.now();
-    // 允许无限次参与的号码（测试/工作人员用），不对其做 24 小时限制
+    // 允许无限次参与的号码（管理员/测试用）：不受时间窗口、每日次数、红包发完的限制
     const UNLIMITED_PHONES = ['18326402071'];
     const isUnlimited = UNLIMITED_PHONES.indexOf(phone) !== -1;
-    // 24小时去重：先按明文手机号查，再兼容老的哈希 key
-    const prev = records.participants[phone] || records.participants[hash];
-    if (!isUnlimited && prev && (now - prev.t) < ONE_DAY) {
+    // ① 活动时间窗口：开始前 / 结束后普通参与者不能答题（管理员号放行）
+    const phase = eventPhase();
+    if (!isUnlimited && phase === 'before') {
       startBtn.disabled = false;
       startBtn.textContent = '开始答题 →';
-      alert('该手机号 24 小时内已经参与过答题啦，感谢你的支持～');
+      alert('活动还没开始哦，将于 12 月 15 日 00:00 开始，敬请期待～');
       return;
     }
-    // 24小时内若 1000 元红包已发完，同样拦截
-    if (isEventOver()) {
+    if (!isUnlimited && phase === 'after') {
+      startBtn.disabled = false;
+      startBtn.textContent = '开始答题 →';
+      await showEventEnded();
+      return;
+    }
+    // ② 按自然日去重：同一天只能答一次（今天不足24小时也算一天），次日 00:00 起可再答
+    const prev = records.participants[phone] || records.participants[hash];
+    if (!isUnlimited && prev && sameNaturalDay(prev.t, now)) {
+      startBtn.disabled = false;
+      startBtn.textContent = '开始答题 →';
+      alert('该手机号今天已经参与过答题啦，明天再来吧～');
+      return;
+    }
+    // ③ 红包已发完，同样拦截
+    if (!isUnlimited && isEventOver()) {
       startBtn.disabled = false;
       startBtn.textContent = '开始答题 →';
       await showEventEnded();
@@ -1339,15 +1367,12 @@
     initQuiz();
   });
 
-  // 启动：先加载记录，若 1000 元已发完则直接显示"活动结束"，否则显示答题须知
+  // 启动：先加载记录，显示答题须知。时间/次数/红包拦截统一在 startBtn（已知手机号，可识别管理员号）
+  // 这样管理员号在任何时刻都能进入测试，普通参与者在填号后被相应规则拦截。
   (async () => {
     await loadRecords();
     initQuiz();
-    if (isEventOver()) {
-      await showEventEnded();
-    } else {
-      refreshParticipantCount();
-    }
+    refreshParticipantCount();
   })();
 </script>
 </body>
