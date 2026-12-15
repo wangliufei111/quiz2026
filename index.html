@@ -1138,12 +1138,12 @@
       const justEnded = isEventOver();
       if (prizeCfg && prizeCfg.value > 0) {
         prizeMessage.textContent = `🎉 恭喜获得 ${resultLabel} 红包！`;
-        if (justEnded) prizeMessage.textContent += '（1000 元红包已全部发完，活动圆满结束）';
+        if (justEnded) prizeMessage.textContent += '（现金红包发放完毕）';
         submitPrize(resultLabel);   // 兼容旧的 ntfy 冗余上报
       } else {
         // 谢谢参与也记一条，用于"已抽次数"统计（发奖时按 prize 过滤）
         prizeMessage.textContent = justEnded
-          ? '1000 元红包已全部发完，活动圆满结束，感谢参与！'
+          ? '现金红包发放完毕，感谢参与！'
           : `谢谢参与，下次再接再厉~`;
       }
       spinBtn.disabled = true;
@@ -1161,7 +1161,7 @@
     noticeScreen.innerHTML =
       '<div class="emoji-big">🎉</div>' +
       '<h2>活动已结束</h2>' +
-      '<div class="lead">1000 元现金红包已全部抽完<br>感谢大家的热情参与！</div>' +
+      '<div class="lead">现金红包发放完毕<br>感谢大家的热情参与！</div>' +
       '<div class="notice-list"><li><span class="no">✓</span><span>本次活动累计发出红包 <b class="cash">' +
       spent.toFixed(2) + ' 元</b>，获奖名单可在「获奖名单」页面查看。</span></li></div>';
     noticeScreen.classList.remove('hidden');
