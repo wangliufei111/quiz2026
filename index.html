@@ -542,7 +542,7 @@
     <h2>答题须知</h2>
     <div class="lead">长江生态保护 · 知识竞答<br>参与前请先阅读以下三条说明</div>
     <ol class="notice-list">
-      <li><span class="no">1</span><span>现金红包共 <b class="cash">1000 元</b>，<b>抽完即止</b>，发完活动随即结束。</span></li>
+      <li><span class="no">1</span><span><b>现金红包多多</b>，<b>抽完即止</b>，发完活动随即结束。</span></li>
       <li><span class="no">2</span><span>所填手机号码须为<b>支付宝绑定并实名认证的号码</b>，以便后续发放中奖现金。</span></li>
       <li><span class="no">3</span><span>同一手机号码 <b>24 小时内</b>仅限答题 <b>1 次</b>，全部答对才可参与抽奖。</span></li>
     </ol>
@@ -1017,14 +1017,14 @@
     '0.88元', '1.88元', '谢谢参与', '8.88元', '2.88元'
   ];
 
-  // 后台固定概率（合计100）：谢谢参与35% / 0.88=30% / 1.88=15% / 2.88=15% / 8.88=5%
-  // 转盘上 8.88 有两个格子，但概率按这里统一算（合计5%），不因格子数翻倍。
+  // 后台固定概率（合计100）：谢谢参与50% / 0.88=25% / 1.88=14% / 2.88=10% / 8.88=1%
+  // 转盘上 8.88 有两个格子，但概率按这里统一算（合计1%），不因格子数翻倍。
   const PRIZE_WEIGHTS = [
-    { label: '谢谢参与', weight: 35, value: 0 },
-    { label: '0.88元',   weight: 30, value: 0.88 },
-    { label: '1.88元',   weight: 15, value: 1.88 },
-    { label: '2.88元',   weight: 15, value: 2.88 },
-    { label: '8.88元',   weight: 5,  value: 8.88 }
+    { label: '谢谢参与', weight: 50, value: 0 },
+    { label: '0.88元',   weight: 25, value: 0.88 },
+    { label: '1.88元',   weight: 14, value: 1.88 },
+    { label: '2.88元',   weight: 10, value: 2.88 },
+    { label: '8.88元',   weight: 1,  value: 8.88 }
   ];
 
   // ===== 红包预算：全场一共 1000 元，抽完即止（与活动天数无关）=====
