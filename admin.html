@@ -172,6 +172,14 @@
       <div id="phoneList"></div>
     </div>
 
+    <!-- 每日参与概览：每天多少人参加、多少人中奖 -->
+    <div class="ops-title">📆 每日参与概览（每天多少人参加 / 多少人中奖）</div>
+    <button class="btn ghost small" id="overviewCsvBtn">⬇️ 导出每日概览 CSV</button>
+    <div class="report">
+      <div class="ledger-sum" id="overviewSum">—</div>
+      <div class="table-scroll"><table class="report-table" id="overviewTable"></table></div>
+    </div>
+
     <!-- 报表1：按人汇总（五天总表） -->
     <div class="ops-title">📊 报表一 · 五天中奖总表（按号码汇总）</div>
     <button class="btn ghost small" id="personCsvBtn">⬇️ 导出总表 CSV（Excel 可打开）</button>
@@ -196,8 +204,9 @@
     <div class="tip">
       红包总额 <b>1000 元</b>，抽完即止，与活动天数无关；已发金额见上方「已发红包」。<br>
       中奖概率固定：谢谢参与 50%、0.88 元 25%、1.88 元 14%、2.88 元 10%、8.88 元 1%。<br>
+      「每日参与概览」按天显示当天参与抽奖人数、中奖人数、中奖金额（参与人数按每条抽奖记录的时间戳统计，答完5题全对才计入）。<br>
       「中奖手机号统计」按活动自然日分组，同一手机号多次中奖会上下相邻列出并标注第几天，方便逐笔核对发钱。<br>
-      「报表一」按号码汇总五天全部中奖（横向看每人每天中多少+五天合计）；「报表二」按天列出每天谁中了多少。两张表都能导出 CSV，用 Excel 打开核对/打勾。<br>
+      「报表一」按号码汇总五天全部中奖（横向看每人每天中多少+五天合计）；「报表二」按天列出每天谁中了多少。各表都能导出 CSV，用 Excel 打开核对/打勾。<br>
       报表为只读展示，不改动任何答题数据；「一键重开」会清空全部数据（去重记录、参与人数、获奖名单、已发金额），相当于开一场全新活动。
     </div>
   </div>
@@ -310,6 +319,7 @@
       setText('statGrand', remain.toFixed(2) + ' 元');
       renderLedger(data);
       renderPhoneList(data);
+      renderOverview(data);
       renderPersonReport(data);
       renderDayReport(data);
       opMsg.textContent = '';
@@ -602,6 +612,72 @@
     opMsg.style.color = '#0f7a70';
     opMsg.textContent = '✅ 已导出 CSV，用 Excel 打开';
   }
+
+  // ============================================================
+  // 每日参与概览（纯只读）
+  // 参与人数 = 当天抽奖记录里的去重手机号（答完5题全对才抽奖，含"谢谢参与"）
+  // 中奖人数 = 当天真实中奖(prize≠谢谢参与)的去重手机号
+  // 口径说明：participants 只存每人最后一次参与时间，无法还原"首次在哪天答"，
+  //           所以"参与人数"以抽奖记录的 ts 为准（每条抽奖都带时间戳，可精确按天）。
+  // ============================================================
+  function buildOverview(data) {
+    const list = (data && data.prizes) ? data.prizes : [];
+    const startTs = activityStartTs(data);
+    let maxDay = REPORT_DAYS;
+    const byDay = new Map();
+    list.forEach(p => {
+      if (!p || !p.ts) return;
+      const d = dayIndex(Number(p.ts) || 0, startTs);
+      if (d > maxDay) maxDay = d;
+      if (!byDay.has(d)) byDay.set(d, { joinPhones: new Set(), winPhones: new Set(), amt: 0, spinCount: 0 });
+      const g = byDay.get(d);
+      const phone = (p.phone && p.phone.length === 11) ? p.phone : (p.name || p.mask || '');
+      g.spinCount += 1;
+      if (phone) g.joinPhones.add(phone);
+      if (p.prize && p.prize !== '谢谢参与') {
+        if (phone) g.winPhones.add(phone);
+        g.amt += VALUE_MAP[p.prize] || 0;
+      }
+    });
+    const rows = [];
+    for (let d = 1; d <= maxDay; d++) {
+      const g = byDay.get(d) || { joinPhones: new Set(), winPhones: new Set(), amt: 0, spinCount: 0 };
+      rows.push({
+        d, date: dayDateLabel(d, startTs),
+        join: g.joinPhones.size, spin: g.spinCount,
+        win: g.winPhones.size, amt: g.amt
+      });
+    }
+    return { rows, maxDay, startTs };
+  }
+
+  function renderOverview(data) {
+    const sumEl = document.getElementById('overviewSum');
+    const table = document.getElementById('overviewTable');
+    if (!sumEl || !table) return;
+    const { rows } = buildOverview(data);
+    const totalJoin = rows.reduce((s, r) => s + r.join, 0);
+    const totalWin = rows.reduce((s, r) => s + r.win, 0);
+    const totalAmt = rows.reduce((s, r) => s + r.amt, 0);
+    sumEl.innerHTML = `共 <b>${rows.length}</b> 天 · 参与抽奖 <b>${totalJoin}</b> 人 · 中奖 <b>${totalWin}</b> 人 · 合计 <b>${totalAmt.toFixed(2)} 元</b>`;
+    let h = '<thead><tr><th>天数</th><th>日期</th><th>参与人数</th><th>中奖人数</th><th>中奖金额</th></tr></thead><tbody>';
+    rows.forEach(r => {
+      h += `<tr><td>${dayLabel(r.d)}</td><td>${r.date}</td>` +
+        `<td class="day-hit">${r.join}</td><td>${r.win}</td><td class="day-hit">${r.amt.toFixed(2)}</td></tr>`;
+    });
+    h += `<tr class="grand-total"><td colspan="2">合计</td><td>${totalJoin}</td><td>${totalWin}</td><td>${totalAmt.toFixed(2)}</td></tr></tbody>`;
+    table.innerHTML = h;
+  }
+
+  on('overviewCsvBtn', () => {
+    const { rows } = buildOverview(lastData);
+    if (!rows.length || !rows.some(r => r.join)) { opMsg.textContent = '暂无参与数据可导出'; return; }
+    const out = [['天数', '日期', '参与人数', '中奖人数', '中奖金额']];
+    rows.forEach(r => out.push([dayLabel(r.d), r.date, String(r.join), String(r.win), r.amt.toFixed(2)]));
+    out.push(['合计', '', String(rows.reduce((s, r) => s + r.join, 0)),
+      String(rows.reduce((s, r) => s + r.win, 0)), rows.reduce((s, r) => s + r.amt, 0).toFixed(2)]);
+    downloadReportCsv(out, '每日参与概览');
+  });
 
   on('personCsvBtn', () => {
     const { rows, maxDay, startTs } = buildPersonAgg(lastData);
