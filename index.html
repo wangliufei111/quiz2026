@@ -1372,13 +1372,15 @@
   // 启动：先加载记录。活动已结束时，第一屏直接显示结束页（扫码即见，无需填号）。
   // 活动进行中仍显示答题须知，时间/次数/红包拦截统一在 startBtn。
   (async () => {
+    // 活动已过：先于任何网络请求判断，扫码第一屏立即显示"活动结束"。
+    // 结束判断只依赖本地时间，不读网络，避免接口慢/被墙时卡在答题须知页。
+    if (eventPhase() === 'after') {
+      showEventEnded('time');
+      return;
+    }
     await loadRecords();
     initQuiz();
     refreshParticipantCount();
-    // 活动已过：扫码进来第一屏直接显示"活动结束"，不再展示答题入口
-    if (eventPhase() === 'after') {
-      showEventEnded('time');
-    }
   })();
 </script>
 </body>
