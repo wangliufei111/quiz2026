@@ -1154,21 +1154,18 @@
   // reason='time'  → 到达活动时间截止（12/19 23:59），红包可能还有剩余
   // reason='budget'→ 现金红包提前发完（1000 元），时间可能还没到
   async function showEventEnded(reason) {
-    const spent = spentAmount();
     const byTime = reason === 'time';
     noticeScreen.classList.add('hidden');
     startScreen.classList.add('hidden');
     quizSection.classList.add('hidden');
     lotterySection.classList.remove('active');
-    // 复用须知卡片外壳，替换成结束文案（两种结束原因各用各的结束语）
+    // 活动结束页：只显示结束文案，不展示任何金额
     noticeScreen.innerHTML =
       '<div class="emoji-big">' + (byTime ? '⏰' : '🎉') + '</div>' +
       '<h2>活动已结束</h2>' +
       '<div class="lead">' + (byTime
         ? '活动时间已过，活动截止<br>感谢大家的热情参与！'
-        : '现金红包已发放完毕<br>感谢大家的热情参与！') + '</div>' +
-      '<div class="notice-list"><li><span class="no">✓</span><span>本次活动累计发出红包 <b class="cash">' +
-      spent.toFixed(2) + ' 元</b>，获奖名单可在「获奖名单」页面查看。</span></li></div>';
+        : '现金红包已发放完毕<br>感谢大家的热情参与！') + '</div>';
     noticeScreen.classList.remove('hidden');
   }
 
@@ -1372,12 +1369,16 @@
     initQuiz();
   });
 
-  // 启动：先加载记录，显示答题须知。时间/次数/红包拦截统一在 startBtn（已知手机号，可识别管理员号）
-  // 这样管理员号在任何时刻都能进入测试，普通参与者在填号后被相应规则拦截。
+  // 启动：先加载记录。活动已结束时，第一屏直接显示结束页（扫码即见，无需填号）。
+  // 活动进行中仍显示答题须知，时间/次数/红包拦截统一在 startBtn。
   (async () => {
     await loadRecords();
     initQuiz();
     refreshParticipantCount();
+    // 活动已过：扫码进来第一屏直接显示"活动结束"，不再展示答题入口
+    if (eventPhase() === 'after') {
+      showEventEnded('time');
+    }
   })();
 </script>
 </body>
